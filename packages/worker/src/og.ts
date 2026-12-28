@@ -61,6 +61,6 @@ export function renderOgSvg(report: WrappedReport): string {
 
   ${monthRects}
 
-  <text x="64" y="556" font-family="ui-monospace, monospace" font-weight="700" font-size="22" fill="#5b536e">$ npx aideck  ·  ${esc(agents || 'Local Coding Agents')}</text>
+  <text x="64" y="556" font-family="ui-monospace, monospace" font-weight="700" font-size="22" fill="#5b536e">$ npx -y aideck  ·  ${esc(agents || 'Local Coding Agents')}</text>
 </svg>`;
 }

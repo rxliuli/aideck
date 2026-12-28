@@ -10,6 +10,7 @@ import {
 const VALID_MODELS = new Set<ModelFamily>([...MAIN_MODELS, 'other']);
 const VALID_AGENTS = new Set<AgentId>(Object.keys(AGENT_LABELS) as AgentId[]);
 const VALID_RARITIES = new Set(['UR', 'SSR', 'SR'] as const);
+const VALID_LANGS = new Set(['zh', 'en', 'jp'] as const);
 const VALID_ARCHETYPES = new Set([
   'night-alchemist',
   'parallel-commander',
@@ -178,10 +179,15 @@ export function sanitizeWrappedReport(input: unknown): WrappedReport | null {
   const h12 = peakHour % 12 === 0 ? 12 : peakHour % 12;
   const peakHourLabel = `${String(h12).padStart(2, '0')}:00 ${peakHour >= 12 ? 'PM' : 'AM'}`;
 
+  const lang = VALID_LANGS.has(o.lang as 'zh' | 'en' | 'jp')
+    ? (o.lang as 'zh' | 'en' | 'jp')
+    : undefined;
+
   return {
     version: 1,
     year,
     generatedAt: new Date().toISOString(),
+    ...(lang ? { lang } : {}),
     handle: sanitizeHandle(o.handle),
     primaryModel,
     rarity,

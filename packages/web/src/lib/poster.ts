@@ -236,7 +236,7 @@ export async function renderPosterCanvas(opts: {
     ctx.font = '700 17px "JetBrains Mono", monospace';
     ctx.fillText(`AGENTS: ${agentsLine}`, npX + 28, npY + 246);
     ctx.fillStyle = accentText;
-    ctx.fillText(`npx aideck   ·   #AIDeck${report.year}`, npX + 28, npY + 276);
+    ctx.fillText(`npx -y aideck   ·   #AIDeck${report.year}`, npX + 28, npY + 276);
     if (report.handle) {
       ctx.textAlign = 'right';
       ctx.fillStyle = ink;
@@ -392,7 +392,7 @@ export async function renderPosterCanvas(opts: {
 
     ctx.fillStyle = inkMuted;
     ctx.font = '700 18px "JetBrains Mono", monospace';
-    ctx.fillText(`$ npx aideck   ·   #AIDeck${report.year}`, rx, 574);
+    ctx.fillText(`$ npx -y aideck   ·   #AIDeck${report.year}`, rx, 574);
   }
 
   return canvas;

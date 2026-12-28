@@ -52,6 +52,12 @@ export interface CopyDict {
   mobileDesktopTipBody: string;
   shareDialogTitle: string;
   shareDialogDesc: string;
+  shareTabsLabel: string;
+  shareTabPoster: string;
+  shareTabLink: string;
+  shareOgPreviewNote: string;
+  shareDemoBlockedTitle: string;
+  shareDemoBlockedBody: string;
   shareHandleLabel: string;
   shareHandlePlaceholder: string;
   shareHandleHint: string;
@@ -99,9 +105,9 @@ export const COPY: Record<Lang, CopyDict> = {
     heroTitleAccent: '2026 本命 AI 卡',
     heroSub:
       '在终端运行一行命令，纯本地扫描你的 Coding Agent 历史日志，按底层模型家族统计并现场开包，生成可下载和分享到 X 的赛璐璐动漫 SSR 卡。',
-    cliCmd: 'npx aideck',
+    cliCmd: 'npx -y aideck',
     copyCmd: '复制命令',
-    copiedCmd: '已复制命令：npx aideck',
+    copiedCmd: '已复制命令：npx -y aideck',
     supportedLabel: '支持自动扫描的本地 Coding Agent（macOS / Windows / Linux）：',
     privacyNote: '100% 本地只读扫描 · 不上传任何代码、路径或对话原文',
     sampleShareBtn: '看示例卡片',
@@ -145,7 +151,13 @@ export const COPY: Record<Lang, CopyDict> = {
     mobileDesktopTipBody:
       '复制上方命令回到电脑终端运行（自动扫本地 Coding Agent），生成专属短链后手机即可随时打开和保存高清海报。',
     shareDialogTitle: '保存动漫海报 / 分享到 X',
-    shareDialogDesc: '生成短链仅保存约 1.5 KB 脱敏统计与 16:9 预览海报，不含任何代码或路径。',
+    shareDialogDesc: '生成短链仅保存约 1.5 KB 脱敏统计与上方 16:9 预览图，不含任何代码或路径。',
+    shareTabsLabel: '分享方式',
+    shareTabPoster: '保存海报',
+    shareTabLink: '生成分享链接',
+    shareOgPreviewNote: '上方即 Telegram / X / Discord 链接卡片将展示的 16:9 实际预览图。',
+    shareDemoBlockedTitle: '预览模式不支持生成分享短链',
+    shareDemoBlockedBody: '在电脑终端运行下方命令扫描你的本地 Coding Agent，即可生成专属分享链接与合成预览卡：',
     shareHandleLabel: '展示昵称 / @handle（可选）',
     shareHandlePlaceholder: '留空则匿名展示，例如 rxliuli',
     shareHandleHint: '仅显示在海报与分享页标题上，不扫描也不绑定 GitHub。',
@@ -191,9 +203,9 @@ export const COPY: Record<Lang, CopyDict> = {
     heroTitleAccent: '2026 Coding AI Card',
     heroSub:
       'Run one CLI command locally to scan your coding agent logs, group by model family (Claude, Gemini, GPT, Grok, DeepSeek, Qwen), and unpack your cel-shaded SSR anime card.',
-    cliCmd: 'npx aideck',
+    cliCmd: 'npx -y aideck',
     copyCmd: 'Copy CLI',
-    copiedCmd: 'Copied: npx aideck',
+    copiedCmd: 'Copied: npx -y aideck',
     supportedLabel: 'Supported Local Coding Agents (macOS / Windows / Linux):',
     privacyNote: '100% local read-only scan · zero prompts, code, or paths uploaded',
     sampleShareBtn: 'View Sample Card',
@@ -237,7 +249,13 @@ export const COPY: Record<Lang, CopyDict> = {
     mobileDesktopTipBody:
       'Copy the command above and run it on your computer terminal to scan your local coding agents, then share the link back to your phone.',
     shareDialogTitle: 'Save Anime Poster / Share on X',
-    shareDialogDesc: 'Sharing stores only ~1.5 KB anonymized counts plus your 16:9 preview poster—zero code or paths.',
+    shareDialogDesc: 'Sharing stores only ~1.5 KB anonymized counts plus the 16:9 preview poster above—zero code or paths.',
+    shareTabsLabel: 'Share mode',
+    shareTabPoster: 'Save Poster',
+    shareTabLink: 'Share Link',
+    shareOgPreviewNote: 'This exact 16:9 card is used as the link preview on X, Telegram, and Discord.',
+    shareDemoBlockedTitle: 'Demo cards cannot create share links',
+    shareDemoBlockedBody: 'Run the command below in your terminal to scan your local Coding Agents and generate your real share link:',
     shareHandleLabel: 'Display Name / @handle (optional)',
     shareHandlePlaceholder: 'Leave blank to stay anonymous, e.g. rxliuli',
     shareHandleHint: 'Shown on your poster and share title only. Never scraped from GitHub.',
@@ -283,9 +301,9 @@ export const COPY: Record<Lang, CopyDict> = {
     heroTitleAccent: '2026年 推しAIカード',
     heroSub:
       'ターミナルで1コマンド実行するだけ。ローカルの Coding Agent ログを集計し、モデル別のセル画風 SSR カードを開封して PNG 保存や X シェアができます。',
-    cliCmd: 'npx aideck',
+    cliCmd: 'npx -y aideck',
     copyCmd: 'コピー',
-    copiedCmd: 'コピーしました: npx aideck',
+    copiedCmd: 'コピーしました: npx -y aideck',
     supportedLabel: '対応ローカル Coding Agent (macOS / Windows / Linux):',
     privacyNote: '100% ローカル読取専用・コードや会話ログは一切送信されません',
     sampleShareBtn: 'サンプルを見る',
@@ -329,7 +347,13 @@ export const COPY: Record<Lang, CopyDict> = {
     mobileDesktopTipBody:
       '上のコマンドをコピーして PC のターミナルで実行すると、あなたのローカル Coding Agent を集計して専用シェアリンクを作成できます。',
     shareDialogTitle: 'ポスター保存 / X でシェア',
-    shareDialogDesc: 'リンク作成時は約1.5KBの匿名統計と16:9プレビュー画像のみ保存。コードやパスは含まれません。',
+    shareDialogDesc: 'リンク作成時は約1.5KBの匿名統計と上の16:9プレビュー画像のみ保存。コードやパスは含まれません。',
+    shareTabsLabel: 'シェア方法',
+    shareTabPoster: 'ポスター保存',
+    shareTabLink: 'シェアリンク',
+    shareOgPreviewNote: '上の 16:9 カードが X・Telegram・Discord のリンクプレビューとしてそのまま表示されます。',
+    shareDemoBlockedTitle: 'デモカードではシェアリンクを作成できません',
+    shareDemoBlockedBody: 'PC のターミナルで下のコマンドを実行してローカル集計すると、あなた専用のシェアリンクを作成できます：',
     shareHandleLabel: '表示名 / @handle（任意）',
     shareHandlePlaceholder: '空欄なら匿名表示（例: rxliuli）',
     shareHandleHint: 'ポスターとシェアページのタイトルにのみ表示されます。GitHub からは自動取得しません。',

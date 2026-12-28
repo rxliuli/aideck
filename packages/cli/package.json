@@ -1,10 +1,10 @@
 {
   "name": "aideck",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local Coding Agent year-in-review scanner that unpacks a cel-shaded anime SSR card.",
   "type": "module",
   "bin": {
-    "aideck": "./dist/cli.js"
+    "aideck": "dist/cli.js"
   },
   "files": [
     "dist"
@@ -27,7 +27,7 @@
   "homepage": "https://aideck.rxliuli.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/rxliuli/aideck.git",
+    "url": "git+https://github.com/rxliuli/aideck.git",
     "directory": "packages/cli"
   },
   "scripts": {

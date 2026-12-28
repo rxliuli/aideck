@@ -1,4 +1,4 @@
-import { PERSONAS } from '@aideck/shared';
+import { PERSONAS, type Lang } from '@aideck/shared';
 import { renderOgSvg } from './og.js';
 import {
   constantTimeEqual,
@@ -64,6 +64,49 @@ async function checkWriteRateLimit(
     key: `share-write:${clientIp}`,
   });
   return success;
+}
+
+export function buildSharePageMeta(
+  record: StoredShareRecord,
+  origin: string,
+): {
+  lang: Lang;
+  htmlLang: string;
+  title: string;
+  desc: string;
+  ogImage: string;
+  hasCompositeOg: boolean;
+} {
+  const { report } = record;
+  const lang: Lang = report.lang ?? 'en';
+  const htmlLang = lang === 'zh' ? 'zh-CN' : lang === 'jp' ? 'ja' : 'en';
+  const p = PERSONAS[report.primaryModel];
+  const primarySummary = report.models.find((m) => m.family === report.primaryModel);
+  const displayDays =
+    primarySummary && primarySummary.activeDays > 0
+      ? primarySummary.activeDays
+      : report.activeDays;
+  const displaySessions =
+    primarySummary && primarySummary.sessions > 0
+      ? primarySummary.sessions
+      : report.totalSessions;
+  const displayTurns =
+    primarySummary && primarySummary.longestBattle?.turns > 0
+      ? primarySummary.longestBattle.turns
+      : report.longestBattle.turns;
+  const handlePrefix = report.handle ? `@${report.handle} · ` : '';
+  const title = `${handlePrefix}AI DECK ${report.year} — ${p.name} (${p.role[lang]} · SYNC ${report.syncPct}%)`;
+  const desc =
+    lang === 'zh'
+      ? `并肩写码 ${displayDays} 天 · ${displaySessions} 次会话 · 最长拉扯 ${displayTurns} 轮 · 运行 npx -y aideck 抽你的卡！`
+      : lang === 'jp'
+        ? `一緒に書いた日数 ${displayDays}日 · ${displaySessions}回セッション · 最長 ${displayTurns}ターン · npx -y aideck で自分のカードを引こう！`
+        : `${displayDays} active days · ${displaySessions} sessions · Longest battle ${displayTurns} turns · Run npx -y aideck to pull yours!`;
+  const hasCompositeOg = Boolean(record.ogKey);
+  const ogImage = hasCompositeOg
+    ? `${origin}/${record.ogKey}?v=${record.updatedAt}`
+    : `${origin}${p.portraitPath}`;
+  return { lang, htmlLang, title, desc, ogImage, hasCompositeOg };
 }
 
 export default {
@@ -293,20 +336,20 @@ export default {
         const record = parseStoredShare(stored);
         if (!record) return baseRes;
 
-        const { report } = record;
-        const p = PERSONAS[report.primaryModel];
-        const handlePrefix = report.handle ? `@${report.handle} · ` : '';
-        const title = `${handlePrefix}AI DECK ${report.year} — ${p.name} (${p.role.zh} · SYNC ${report.syncPct}%)`;
-        const desc = `${report.activeDays} active days · ${report.totalSessions} sessions · Longest battle ${report.longestBattle.turns} turns · Run npx aideck to pull yours!`;
-        const hasCompositeOg = Boolean(record.ogKey);
-        const ogImage = hasCompositeOg
-          ? `${url.origin}/${record.ogKey}?v=${record.updatedAt}`
-          : `${url.origin}${p.portraitPath}`;
+        const { htmlLang, title, desc, ogImage, hasCompositeOg } = buildSharePageMeta(
+          record,
+          url.origin,
+        );
         const ogImageDims = hasCompositeOg
           ? '<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />'
           : '';
 
         return new HTMLRewriter()
+          .on('html', {
+            element(el) {
+              el.setAttribute('lang', htmlLang);
+            },
+          })
           .on('title', {
             element(el) {
               el.setInnerContent(title);

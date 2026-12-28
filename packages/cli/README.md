@@ -5,7 +5,7 @@ Scan your local Coding Agents (100% read-only, zero code uploaded) and unpack a 
 ## Quick Start
 
 ```bash
-npx aideck
+npx -y aideck
 ```
 
 ### Supported Local Coding Agents (macOS / Windows / Linux)

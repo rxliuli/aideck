@@ -49,42 +49,29 @@ body {
   transform: rotate(18deg) scale(1.08);
 }
 
-/* Motion pause/play button in topbar (WCAG 2.2.2) */
-.motion-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border: var(--cel-border-thin);
-  border-radius: var(--radius-pill);
-  background: var(--surface-raised);
-  color: var(--ink-muted);
-  padding: 5px 10px;
-  font-size: 11.5px;
-  font-weight: 800;
-  box-shadow: 2px 2px 0 var(--cel-shadow-color);
-  transition: transform 0.16s var(--ease-snappy), color 0.16s ease, background-color 0.16s ease;
-}
-
-.motion-toggle-btn:hover {
-  color: var(--ink);
-  transform: translate(-1px, -1px);
-}
-
 /* ==========================================================================
    1. Global Ambient Perimeter Geometric Stickers
    ========================================================================== */
 .op-ambient-layer {
   position: fixed;
-  inset: 0;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  block-size: 100vh;
+  block-size: 100lvh;
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
+  transform: translate3d(0, 0, 0);
 }
 
 .op-geo {
   position: absolute;
   opacity: var(--deco-opacity);
+  will-change: transform, opacity;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   transition: background-color 0.35s ease, border-color 0.35s ease;
 }
 
@@ -425,30 +412,22 @@ body {
 }
 
 /* ==========================================================================
-   7. Pause Control Override (WCAG 2.2.2) & Reduced Motion Safety
+   7. Reduced Motion Safety & Keyframes
    ========================================================================== */
-.app-shell[data-motion-paused='true'] .op-ambient-layer *,
-.app-shell[data-motion-paused='true'] .ssr-sheen-sweep,
-.app-shell[data-motion-paused='true'] .booster-pack::after,
-.app-shell[data-motion-paused='true'] .pack-sparkle,
-.app-shell[data-motion-paused='true'] .anim-float {
-  animation-play-state: paused !important;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   @keyframes op-float-a {
-    0%, 100% { transform: translateY(0) rotate(0deg); }
-    50% { transform: translateY(-11px) rotate(12deg); }
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+    50% { transform: translate3d(0, -11px, 0) rotate(12deg); }
   }
 
   @keyframes op-float-b {
-    0%, 100% { transform: translateY(0) rotate(45deg) scale(1); }
-    50% { transform: translateY(9px) rotate(58deg) scale(1.07); }
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(45deg) scale(1); }
+    50% { transform: translate3d(0, 9px, 0) rotate(58deg) scale(1.07); }
   }
 
   @keyframes op-twinkle {
-    0%, 100% { transform: scale(0.86) rotate(0deg); opacity: 0.42; }
-    50% { transform: scale(1.14) rotate(16deg); opacity: 0.94; }
+    0%, 100% { transform: translate3d(0, 0, 0) scale(0.86) rotate(0deg); opacity: 0.42; }
+    50% { transform: translate3d(0, 0, 0) scale(1.14) rotate(16deg); opacity: 0.94; }
   }
 
   @keyframes op-sheen-sweep {

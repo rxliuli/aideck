@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import worker from './index.js';
+import worker, { buildSharePageMeta } from './index.js';
+import { sanitizeWrappedReport } from './validate.js';
 
 function createMockEnv(opts?: { limit?: number }) {
   const kvStore = new Map<string, string>();
@@ -187,6 +188,60 @@ describe('worker share lifecycle, R2 OG image, overwrite token, and rate limitin
     );
     const afterReport = (await afterGet.json()) as { primaryModel: string };
     expect(afterReport.primaryModel).toBe('claude');
+  });
+
+  test('buildSharePageMeta aligns og:description stats and language with report.lang', () => {
+    const cleanEn = sanitizeWrappedReport(
+      sampleReport({
+        lang: 'en',
+        activeDays: 294,
+        totalSessions: 1428,
+        longestBattle: { turns: 186, date: '2026.08.19', agent: 'antigravity', modelFamily: 'gemini' },
+        models: [
+          {
+            family: 'gemini',
+            turns: 6728,
+            sessions: 810,
+            sharePct: 54,
+            tokens: 56000000,
+            activeDays: 210,
+            toolCalls: 11200,
+            peakHour: 1,
+            lateNightPct: 36,
+            longestBattle: { turns: 186, date: '2026.08.19', agent: 'antigravity', modelFamily: 'gemini' },
+            agents: [],
+          },
+        ],
+      }),
+    )!;
+    const metaEn = buildSharePageMeta(
+      {
+        report: cleanEn,
+        ogKey: 'og/test1234.jpg',
+        updatedAt: 1700000000000,
+      },
+      'https://aideck.rxliuli.com',
+    );
+    expect(metaEn.htmlLang).toBe('en');
+    expect(metaEn.title).toContain('Hakimi Starlight Catgirl');
+    expect(metaEn.desc).toBe(
+      '210 active days · 810 sessions · Longest battle 186 turns · Run npx -y aideck to pull yours!',
+    );
+    expect(metaEn.ogImage).toBe(
+      'https://aideck.rxliuli.com/og/test1234.jpg?v=1700000000000',
+    );
+    expect(metaEn.hasCompositeOg).toBe(true);
+
+    const cleanZh = sanitizeWrappedReport({ ...cleanEn, lang: 'zh' })!;
+    const metaZh = buildSharePageMeta(
+      { report: cleanZh, updatedAt: 1700000000000 },
+      'https://aideck.rxliuli.com',
+    );
+    expect(metaZh.htmlLang).toBe('zh-CN');
+    expect(metaZh.title).toContain('哈基米紫蓝猫娘');
+    expect(metaZh.desc).toBe(
+      '并肩写码 210 天 · 810 次会话 · 最长拉扯 186 轮 · 运行 npx -y aideck 抽你的卡！',
+    );
   });
 
   test('enforces Cloudflare native SHARE_RATE_LIMITER on POST and PUT writes', async () => {

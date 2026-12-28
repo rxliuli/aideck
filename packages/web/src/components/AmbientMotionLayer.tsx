@@ -40,7 +40,7 @@ export function AmbientMotionLayer({ curtainSeq }: AmbientMotionLayerProps) {
           className="op-geo op-geo-diamond"
           style={
             {
-              bottom: '136px',
+              top: '76%',
               left: '28px',
               '--sz': '18px',
               '--col': 'var(--badge-gold-bg)',
@@ -66,7 +66,7 @@ export function AmbientMotionLayer({ curtainSeq }: AmbientMotionLayerProps) {
           className="op-geo op-geo-star"
           style={
             {
-              bottom: '112px',
+              top: '82%',
               right: '36px',
               '--sz': '16px',
               '--col': 'var(--grok-main)',

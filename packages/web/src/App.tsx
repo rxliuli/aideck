@@ -16,8 +16,6 @@ import {
   Layers,
   Monitor,
   Moon,
-  Pause,
-  Play,
   RefreshCw,
   RotateCcw,
   Share2,
@@ -31,7 +29,7 @@ import { AmbientMotionLayer } from './components/AmbientMotionLayer';
 import { PackRipReveal, type LiveScanState } from './components/BoosterPack';
 import { LanguageMenu } from './components/LanguageMenu';
 import { RosterModal } from './components/RosterModal';
-import { ShareModal } from './components/ShareModal';
+import { ShareModal, type ShareModalTab } from './components/ShareModal';
 import { SsrCard, type CardSwitchSignal } from './components/SsrCard';
 import { DEMO_REPORT, fetchLocalReport, fetchSharedReport } from './lib/api';
 import {
@@ -87,9 +85,9 @@ export function App() {
   );
   const [flipped, setFlipped] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareInitialTab, setShareInitialTab] = useState<ShareModalTab>('poster');
   const [rosterOpen, setRosterOpen] = useState(false);
   const [toast, setToast] = useState('');
-  const [motionPaused, setMotionPaused] = useState(false);
   const [curtainSeq, setCurtainSeq] = useState(0);
   const [burstSignal, setBurstSignal] = useState(0);
   const [switchSignal, setSwitchSignal] = useState<CardSwitchSignal>({ seq: 0, dir: 'next' });
@@ -174,6 +172,10 @@ export function App() {
         setReport(target);
         setDisplayModel(getTopModel(target));
         setIsDemo(!shared);
+        if (shared?.lang) {
+          setLang(shared.lang);
+          applyHtmlLang(shared.lang);
+        }
         setScreen('visitor');
         return;
       }
@@ -467,7 +469,6 @@ export function App() {
     <div
       className="app-shell"
       style={shellThemeStyle}
-      data-motion-paused={motionPaused ? 'true' : 'false'}
     >
       <AmbientMotionLayer curtainSeq={curtainSeq} />
       <header className="topbar">
@@ -490,15 +491,17 @@ export function App() {
           {screen === 'home' && (
             <button
               type="button"
-              className="cel-btn cel-btn--sm"
+              className="cel-btn cel-btn--sm topbar-sample-btn"
+              aria-label={t.sampleShareBtn}
+              title={t.sampleShareBtn}
               onClick={() => {
                 setFlipped(false);
                 setLiveScan(null);
                 setScreen('ripping');
               }}
             >
-              <Sparkles size={13} />
-              {t.sampleShareBtn}
+              <Sparkles size={13} aria-hidden="true" />
+              <span className="topbar-sample-label">{t.sampleShareBtn}</span>
             </button>
           )}
           {(screen === 'result' || screen === 'visitor') && (
@@ -515,25 +518,9 @@ export function App() {
           )}
           <button
             type="button"
-            className="motion-toggle-btn"
-            aria-label={motionPaused ? t.motionPlayBtn : t.motionPauseBtn}
-            title={motionPaused ? t.motionPlayBtn : t.motionPauseBtn}
-            onClick={() => setMotionPaused((p) => !p)}
-          >
-            {motionPaused ? (
-              <Play size={12} aria-hidden="true" />
-            ) : (
-              <Pause size={12} aria-hidden="true" />
-            )}
-            <span className="motion-toggle-label">
-              {motionPaused ? t.motionPlayBtn : t.motionPauseBtn}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="topbar-mobile-cycle"
-            aria-label={`${t.themeSwitchLabel}: ${themePref === 'auto' ? t.themeAuto : themePref === 'light' ? t.themeLight : t.themeDark}`}
-            title={t.themeSwitchLabel}
+            className="theme-cycle-btn"
+            aria-label={`${t.themeSwitchLabel}: ${themePref === 'auto' ? `${t.themeAuto} (${systemDark ? t.themeDark : t.themeLight})` : themePref === 'light' ? t.themeLight : t.themeDark}`}
+            title={`${t.themeSwitchLabel}: ${themePref === 'auto' ? `${t.themeAuto} (${systemDark ? t.themeDark : t.themeLight})` : themePref === 'light' ? t.themeLight : t.themeDark}`}
             onClick={() => {
               const order: ThemePreference[] = ['auto', 'light', 'dark'];
               const next = order[(order.indexOf(themePref) + 1) % order.length]!;
@@ -541,49 +528,13 @@ export function App() {
             }}
           >
             {themePref === 'auto' ? (
-              <Monitor size={13} aria-hidden="true" />
+              <Monitor size={14} aria-hidden="true" />
             ) : themePref === 'light' ? (
-              <Sun size={13} aria-hidden="true" />
+              <Sun size={14} aria-hidden="true" />
             ) : (
-              <Moon size={13} aria-hidden="true" />
+              <Moon size={14} aria-hidden="true" />
             )}
           </button>
-          <div className="theme-switch topbar-desktop-seg" role="group" aria-label={t.themeSwitchLabel}>
-            {(
-              [
-                {
-                  id: 'auto' as const,
-                  label: t.themeAuto,
-                  title: `${t.themeAuto} (${systemDark ? t.themeDark : t.themeLight})`,
-                  icon: <Monitor size={12} aria-hidden="true" />,
-                },
-                {
-                  id: 'light' as const,
-                  label: t.themeLight,
-                  title: t.themeLight,
-                  icon: <Sun size={12} aria-hidden="true" />,
-                },
-                {
-                  id: 'dark' as const,
-                  label: t.themeDark,
-                  title: t.themeDark,
-                  icon: <Moon size={12} aria-hidden="true" />,
-                },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={themePref === opt.id}
-                aria-label={opt.title}
-                title={opt.title}
-                onClick={() => handleThemeChange(opt.id)}
-              >
-                {opt.icon}
-                <span className="theme-switch-label">{opt.label}</span>
-              </button>
-            ))}
-          </div>
           <LanguageMenu lang={lang} onChange={handleLangChange} />
         </div>
       </header>
@@ -1085,7 +1036,10 @@ export function App() {
             <button
               type="button"
               className="cel-btn cel-btn--sky dock-primary-share-btn"
-              onClick={() => setShareOpen(true)}
+              onClick={() => {
+                setShareInitialTab('poster');
+                setShareOpen(true);
+              }}
             >
               <Download size={15} aria-hidden="true" />
               <span className="dock-primary-label-desktop">{t.downloadPng}</span>
@@ -1094,7 +1048,10 @@ export function App() {
             <button
               type="button"
               className="cel-btn cel-btn--ink dock-btn-desktop-only"
-              onClick={() => setShareOpen(true)}
+              onClick={() => {
+                setShareInitialTab('link');
+                setShareOpen(true);
+              }}
             >
               <Share2 size={15} aria-hidden="true" />
               {t.shareX}
@@ -1111,6 +1068,8 @@ export function App() {
         lang={lang}
         shareApiBase={shareApiBase}
         isLocalMode={isLocalMode}
+        isDemo={isDemo}
+        initialTab={shareInitialTab}
         onToast={showToast}
       />
 

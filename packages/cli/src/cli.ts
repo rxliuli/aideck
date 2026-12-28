@@ -59,7 +59,7 @@ async function main(): Promise<void> {
 aideck — Scan local Coding Agents and unpack your cel-shaded anime SSR card.
 
 Usage:
-  npx aideck [options]
+  npx -y aideck [options]
 
 Options:
   --year <YYYY>      Target year to summarize (default: current year)

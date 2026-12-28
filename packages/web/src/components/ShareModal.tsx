@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import {
   COPY,
   PERSONAS,
@@ -6,7 +14,19 @@ import {
   type MainModelFamily,
   type WrappedReport,
 } from '@aideck/shared';
-import { Check, Copy, Download, Link2, Moon, RefreshCw, Share2, Sun, X } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  Image as ImageIcon,
+  Link2,
+  Moon,
+  RefreshCw,
+  Share2,
+  Sun,
+  Terminal,
+  X,
+} from 'lucide-react';
 import {
   ShareRateLimitError,
   loadSavedShareState,
@@ -22,6 +42,8 @@ import {
 } from '../lib/poster';
 import { useBottomSheet } from '../lib/useBottomSheet';
 
+export type ShareModalTab = 'poster' | 'link';
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -30,6 +52,8 @@ interface Props {
   lang: Lang;
   shareApiBase: string;
   isLocalMode: boolean;
+  isDemo: boolean;
+  initialTab?: ShareModalTab;
   onToast: (msg: string) => void;
 }
 
@@ -50,16 +74,23 @@ export function ShareModal({
   lang,
   shareApiBase,
   isLocalMode,
+  isDemo,
+  initialTab = 'poster',
   onToast,
 }: Props) {
   const dlgRef = useRef<HTMLDialogElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const posterTabRef = useRef<HTMLButtonElement>(null);
+  const linkTabRef = useRef<HTMLButtonElement>(null);
+  const posterTabId = useId();
+  const linkTabId = useId();
   const handleInputId = useId();
   const handleHintId = useId();
   const t = COPY[lang];
   const p = PERSONAS[displayModel];
 
+  const [activeTab, setActiveTab] = useState<ShareModalTab>(initialTab);
   const [format, setFormat] = useState<'card' | 'og'>('card');
   const [posterTheme, setPosterTheme] = useState<PosterTheme>('light');
   const [handleInput, setHandleInput] = useState('');
@@ -78,9 +109,15 @@ export function ShareModal({
     bodyRef,
   });
 
-  // Load any previously saved share ID + editToken for this year so repeated shares overwrite in place
   useEffect(() => {
-    if (!open) return;
+    if (open) {
+      setActiveTab(initialTab);
+    }
+  }, [open, initialTab]);
+
+  // Load previously saved share ID + editToken for real (non-demo) reports
+  useEffect(() => {
+    if (!open || isDemo) return;
     let alive = true;
     loadSavedShareState(report.year, isLocalMode)
       .then((saved) => {
@@ -100,7 +137,7 @@ export function ShareModal({
     return () => {
       alive = false;
     };
-  }, [open, report.year, isLocalMode]);
+  }, [open, isDemo, report.year, isLocalMode]);
 
   // Debounce optional handle input into canvas preview so typing stays smooth
   useEffect(() => {
@@ -111,21 +148,25 @@ export function ShareModal({
   }, [handleInput]);
 
   const effectiveReport = useMemo<WrappedReport>(() => {
-    const cleaned = normalizeDisplayHandle(previewHandle);
+    const cleaned = isDemo ? undefined : normalizeDisplayHandle(previewHandle);
     return {
       ...report,
       handle: cleaned,
     };
-  }, [report, previewHandle]);
+  }, [report, previewHandle, isDemo]);
+
+  // In Link tab, always preview the exact 16:9 OG card uploaded for X/Telegram/Discord
+  const previewFormat: 'card' | 'og' = activeTab === 'link' ? 'og' : format;
 
   useEffect(() => {
     if (!open) return;
+    if (activeTab === 'link' && isDemo) return;
     let alive = true;
     renderPosterCanvas({
       report: effectiveReport,
       displayModel,
       lang,
-      format,
+      format: previewFormat,
       theme: posterTheme,
     })
       .then((canvas) => {
@@ -139,7 +180,25 @@ export function ShareModal({
     return () => {
       alive = false;
     };
-  }, [open, effectiveReport, displayModel, lang, format, posterTheme]);
+  }, [open, activeTab, isDemo, effectiveReport, displayModel, lang, previewFormat, posterTheme]);
+
+  const handleTabKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (typeof HTMLElement !== 'undefined' && 'focusGroup' in HTMLElement.prototype) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') {
+      return;
+    }
+    e.preventDefault();
+    const next: ShareModalTab =
+      e.key === 'Home'
+        ? 'poster'
+        : e.key === 'End'
+          ? 'link'
+          : activeTab === 'poster'
+            ? 'link'
+            : 'poster';
+    setActiveTab(next);
+    (next === 'poster' ? posterTabRef : linkTabRef).current?.focus();
+  };
 
   const handleDownload = () => {
     if (!previewUrl) return;
@@ -167,9 +226,18 @@ export function ShareModal({
     }
   };
 
+  const handleCopyCli = async () => {
+    try {
+      await navigator.clipboard?.writeText(t.cliCmd);
+    } catch {
+      // ignore restricted clipboard errors
+    }
+    onToast(t.copiedCmd);
+  };
+
   const handlePublish = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (publishing) return;
+    if (publishing || isDemo) return;
     setPublishing(true);
     try {
       const cleanedHandle = normalizeDisplayHandle(handleInput);
@@ -177,9 +245,10 @@ export function ShareModal({
         ...report,
         primaryModel: displayModel,
         handle: cleanedHandle,
+        lang,
       };
 
-      // Always render a fresh 1200x630 OG composite image reflecting current character, theme, lang, and handle
+      // Always render a fresh 1200x630 OG composite image matching the Link tab preview
       let ogImage: { blob: Blob; filename: string } | undefined;
       try {
         const ogCanvas = await renderPosterCanvas({
@@ -228,16 +297,40 @@ export function ShareModal({
   const handleTweet = () => {
     const text =
       lang === 'zh'
-        ? `我的 ${report.year} 年度 Coding AI 本命是 ${p.name}（${p.role.zh} · SYNC ${report.syncPct}%）！共并肩写码 ${report.activeDays} 天，最长拉扯 ${report.longestBattle.turns} 轮 ✨ 运行 npx aideck 抽你的卡 #AIDeck${report.year}`
+        ? `我的 ${report.year} 年度 Coding AI 本命是 ${p.name}（${p.role.zh} · SYNC ${report.syncPct}%）！共并肩写码 ${report.activeDays} 天，最长拉扯 ${report.longestBattle.turns} 轮 ✨ 运行 npx -y aideck 抽你的卡 #AIDeck${report.year}`
         : lang === 'jp'
-          ? `私の ${report.year}年 推し Coding AI は ${p.name}（${p.role.jp} · SYNC ${report.syncPct}%）！一緒に書いた日数 ${report.activeDays}日 ✨ npx aideck で自分のカードを引こう #AIDeck${report.year}`
-          : `My ${report.year} Coding AI is ${p.name} (${p.role.en} · SYNC ${report.syncPct}%)! ${report.activeDays} active days, ${report.longestBattle.turns}-turn longest battle ✨ Run npx aideck to pull yours #AIDeck${report.year}`;
+          ? `私の ${report.year}年 推し Coding AI は ${p.name}（${p.role.jp} · SYNC ${report.syncPct}%）！一緒に書いた日数 ${report.activeDays}日 ✨ npx -y aideck で自分のカードを引こう #AIDeck${report.year}`
+          : `My ${report.year} Coding AI is ${p.name} (${p.role.en} · SYNC ${report.syncPct}%)! ${report.activeDays} active days, ${report.longestBattle.turns}-turn longest battle ✨ Run npx -y aideck to pull yours #AIDeck${report.year}`;
 
     const intent = new URL('https://x.com/intent/tweet');
     intent.searchParams.set('text', text);
-    if (shareUrl) intent.searchParams.set('url', shareUrl);
+    if (shareUrl && !isDemo) intent.searchParams.set('url', shareUrl);
     window.open(intent.toString(), '_blank', 'noopener,noreferrer');
   };
+
+  const themeSwitcher = (
+    <div className="poster-theme-bar">
+      <span className="poster-theme-label">{t.posterThemeLabel}</span>
+      <div className="poster-theme-switch" role="group" aria-label={t.posterThemeLabel}>
+        <button
+          type="button"
+          aria-pressed={posterTheme === 'light'}
+          onClick={() => setPosterTheme('light')}
+        >
+          <Sun size={12} aria-hidden="true" />
+          {t.posterThemeLight}
+        </button>
+        <button
+          type="button"
+          aria-pressed={posterTheme === 'night'}
+          onClick={() => setPosterTheme('night')}
+        >
+          <Moon size={12} aria-hidden="true" />
+          {t.posterThemeNight}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <dialog
@@ -266,136 +359,215 @@ export function ShareModal({
       </div>
 
       <div ref={bodyRef} className="dlg-body">
-        <div className="ratio-row" role="group" aria-label="Poster format">
+        <div
+          className="share-tabs"
+          role="tablist"
+          aria-label={t.shareTabsLabel}
+          onKeyDown={handleTabKeyDown}
+          {...({ focusgroup: 'tablist nomemory' } as Record<string, string>)}
+        >
           <button
+            ref={posterTabRef}
+            id={posterTabId}
             type="button"
-            className="ratio-btn"
-            aria-pressed={format === 'card'}
-            onClick={() => setFormat('card')}
+            role="tab"
+            className="share-tab"
+            aria-selected={activeTab === 'poster'}
+            tabIndex={activeTab === 'poster' ? 0 : -1}
+            onClick={() => setActiveTab('poster')}
+            {...(activeTab === 'poster' ? ({ focusgroupstart: '' } as Record<string, string>) : {})}
           >
-            <div>{t.ratioCardTitle}</div>
-            <div className="ratio-btn-sub">{t.ratioCardSub}</div>
+            <ImageIcon size={14} aria-hidden="true" />
+            <span>{t.shareTabPoster}</span>
           </button>
           <button
+            ref={linkTabRef}
+            id={linkTabId}
             type="button"
-            className="ratio-btn"
-            aria-pressed={format === 'og'}
-            onClick={() => setFormat('og')}
+            role="tab"
+            className="share-tab"
+            aria-selected={activeTab === 'link'}
+            tabIndex={activeTab === 'link' ? 0 : -1}
+            onClick={() => setActiveTab('link')}
+            {...(activeTab === 'link' ? ({ focusgroupstart: '' } as Record<string, string>) : {})}
           >
-            <div>{t.ratioOgTitle}</div>
-            <div className="ratio-btn-sub">{t.ratioOgSub}</div>
+            <Link2 size={14} aria-hidden="true" />
+            <span>{t.shareTabLink}</span>
           </button>
         </div>
 
-        <div className="poster-theme-bar">
-          <span className="poster-theme-label">{t.posterThemeLabel}</span>
-          <div className="poster-theme-switch" role="group" aria-label={t.posterThemeLabel}>
-            <button
-              type="button"
-              aria-pressed={posterTheme === 'light'}
-              onClick={() => setPosterTheme('light')}
-            >
-              <Sun size={12} aria-hidden="true" />
-              {t.posterThemeLight}
-            </button>
-            <button
-              type="button"
-              aria-pressed={posterTheme === 'night'}
-              onClick={() => setPosterTheme('night')}
-            >
-              <Moon size={12} aria-hidden="true" />
-              {t.posterThemeNight}
-            </button>
-          </div>
-        </div>
-
-        {previewUrl && (
-          <img
-            key={`${format}-${posterTheme}`}
-            className="share-poster-preview"
-            src={previewUrl}
-            alt="Rendered cel anime poster preview"
-            style={{
-              inlineSize: format === 'card' ? '264px' : '100%',
-              marginInline: 'auto',
-              border: '2.5px solid var(--ink)',
-              borderRadius: '16px',
-              boxShadow: 'var(--cel-shadow-md)',
-            }}
-          />
-        )}
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
-          <button className="cel-btn cel-btn--sky" type="button" onClick={handleDownload}>
-            <Download size={15} />
-            {t.shareSavePng}
-          </button>
-          <button className="cel-btn" type="button" onClick={handleCopyPng}>
-            <Copy size={15} />
-            {t.shareCopyPng}
-          </button>
-        </div>
-
-        <form className="share-form" onSubmit={handlePublish} aria-labelledby="share-dialog-title">
-          <div className="share-field">
-            <label htmlFor={handleInputId} className="share-field-label">
-              {t.shareHandleLabel}
-            </label>
-            <input
-              id={handleInputId}
-              name="handle"
-              type="text"
-              maxLength={32}
-              autoComplete="nickname"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="done"
-              aria-describedby={handleHintId}
-              className="share-handle-input"
-              placeholder={t.shareHandlePlaceholder}
-              value={handleInput}
-              onChange={(e) => setHandleInput(e.target.value)}
-            />
-            <span id={handleHintId} className="share-field-hint">
-              {t.shareHandleHint}
-            </span>
-          </div>
-
-          <span className="share-desc">{t.shareDialogDesc}</span>
-
-          {shareUrl && (
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
-                readOnly
-                value={shareUrl}
-                aria-label="Share URL"
-                className="share-url-input"
-              />
+        <div role="tabpanel" aria-labelledby={posterTabId} hidden={activeTab !== 'poster'}>
+          <div className="share-tabpanel-body">
+            <div className="ratio-row" role="group" aria-label="Poster format">
               <button
-                className="cel-btn cel-btn--sm"
                 type="button"
-                onClick={async () => {
-                  await navigator.clipboard?.writeText(shareUrl);
-                  onToast(shareUrl);
-                }}
+                className="ratio-btn"
+                aria-pressed={format === 'card'}
+                onClick={() => setFormat('card')}
               >
-                <Check size={14} />
-                {t.shareCopyLink}
+                <div>{t.ratioCardTitle}</div>
+                <div className="ratio-btn-sub">{t.ratioCardSub}</div>
+              </button>
+              <button
+                type="button"
+                className="ratio-btn"
+                aria-pressed={format === 'og'}
+                onClick={() => setFormat('og')}
+              >
+                <div>{t.ratioOgTitle}</div>
+                <div className="ratio-btn-sub">{t.ratioOgSub}</div>
               </button>
             </div>
-          )}
 
-          <button className="cel-btn" type="submit" disabled={publishing}>
-            {savedShare ? <RefreshCw size={15} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}
-            {publishing ? '...' : savedShare ? t.shareUpdateLink : t.shareCreateLink}
-          </button>
+            {themeSwitcher}
 
-          <button className="cel-btn cel-btn--ink" type="button" onClick={handleTweet}>
-            <Share2 size={15} />
-            {t.shareOpenX}
-          </button>
-        </form>
+            {previewUrl && activeTab === 'poster' && (
+              <img
+                key={`poster-${format}-${posterTheme}`}
+                className="share-poster-preview"
+                src={previewUrl}
+                alt="Rendered cel anime poster preview"
+                style={{
+                  inlineSize: format === 'card' ? '264px' : '100%',
+                  marginInline: 'auto',
+                  border: '2.5px solid var(--ink)',
+                  borderRadius: '16px',
+                  boxShadow: 'var(--cel-shadow-md)',
+                }}
+              />
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
+              <button className="cel-btn cel-btn--sky" type="button" onClick={handleDownload}>
+                <Download size={15} />
+                {t.shareSavePng}
+              </button>
+              <button className="cel-btn" type="button" onClick={handleCopyPng}>
+                <Copy size={15} />
+                {t.shareCopyPng}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div role="tabpanel" aria-labelledby={linkTabId} hidden={activeTab !== 'link'}>
+          <div className="share-tabpanel-body">
+            {isDemo ? (
+              <div className="share-demo-callout">
+                <div className="share-demo-callout-title">
+                  <Terminal size={15} aria-hidden="true" />
+                  <span>{t.shareDemoBlockedTitle}</span>
+                </div>
+                <p className="share-demo-callout-body">{t.shareDemoBlockedBody}</p>
+                <div className="cli-strip">
+                  <code>
+                    <span style={{ color: '#8ce99a', marginInlineEnd: '6px' }}>$</span>
+                    {t.cliCmd}
+                  </code>
+                  <button
+                    type="button"
+                    className="cel-btn cel-btn--sky cel-btn--sm"
+                    onClick={handleCopyCli}
+                  >
+                    <Copy size={13} aria-hidden="true" />
+                    {t.copyCmd}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {themeSwitcher}
+
+                {previewUrl && activeTab === 'link' && (
+                  <img
+                    key={`link-og-${posterTheme}`}
+                    className="share-poster-preview"
+                    src={previewUrl}
+                    alt="16:9 link preview card"
+                    style={{
+                      inlineSize: '100%',
+                      marginInline: 'auto',
+                      border: '2.5px solid var(--ink)',
+                      borderRadius: '16px',
+                      boxShadow: 'var(--cel-shadow-md)',
+                    }}
+                  />
+                )}
+
+                <span className="share-og-note">{t.shareOgPreviewNote}</span>
+
+                <form
+                  className="share-form"
+                  onSubmit={handlePublish}
+                  aria-labelledby={linkTabId}
+                >
+                  <div className="share-field">
+                    <label htmlFor={handleInputId} className="share-field-label">
+                      {t.shareHandleLabel}
+                    </label>
+                    <input
+                      id={handleInputId}
+                      name="handle"
+                      type="text"
+                      maxLength={32}
+                      autoComplete="nickname"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      aria-describedby={handleHintId}
+                      className="share-handle-input"
+                      placeholder={t.shareHandlePlaceholder}
+                      value={handleInput}
+                      onChange={(e) => setHandleInput(e.target.value)}
+                    />
+                    <span id={handleHintId} className="share-field-hint">
+                      {t.shareHandleHint}
+                    </span>
+                  </div>
+
+                  <span className="share-desc">{t.shareDialogDesc}</span>
+
+                  {shareUrl && (
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input
+                        readOnly
+                        value={shareUrl}
+                        aria-label="Share URL"
+                        className="share-url-input"
+                      />
+                      <button
+                        className="cel-btn cel-btn--sm"
+                        type="button"
+                        onClick={async () => {
+                          await navigator.clipboard?.writeText(shareUrl);
+                          onToast(shareUrl);
+                        }}
+                      >
+                        <Check size={14} />
+                        {t.shareCopyLink}
+                      </button>
+                    </div>
+                  )}
+
+                  <button className="cel-btn cel-btn--sky" type="submit" disabled={publishing}>
+                    {savedShare ? (
+                      <RefreshCw size={15} aria-hidden="true" />
+                    ) : (
+                      <Link2 size={15} aria-hidden="true" />
+                    )}
+                    {publishing ? '...' : savedShare ? t.shareUpdateLink : t.shareCreateLink}
+                  </button>
+
+                  <button className="cel-btn cel-btn--ink" type="button" onClick={handleTweet}>
+                    <Share2 size={15} />
+                    {t.shareOpenX}
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </dialog>
   );

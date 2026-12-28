@@ -2,6 +2,7 @@ import type { PersonaSpec } from '@aideck/shared';
 
 export interface ResolvedAnimatedPortrait {
   mp4: string;
+  poster: string;
   webm?: string;
 }
 
@@ -56,8 +57,10 @@ export function resolveAnimatedPortraitUrls(
   if (!spec?.mp4) return null;
 
   const base = resolveAnimatedAssetsBaseUrl(baseUrlOverride);
+  const posterFile = spec.mp4.replace(/\.mp4$/i, '-poster.jpg');
   return {
     mp4: joinAssetUrl(base, spec.mp4),
+    poster: joinAssetUrl(base, posterFile),
     webm: spec.webm ? joinAssetUrl(base, spec.webm) : undefined,
   };
 }

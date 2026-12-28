@@ -246,36 +246,26 @@
   color: var(--ink-soft);
 }
 
-.theme-switch {
+.theme-cycle-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   border: var(--cel-border-thin);
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
+  color: var(--ink);
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 0;
   box-shadow: 2px 2px 0 var(--cel-shadow-color);
-  overflow: clip;
+  transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
-.theme-switch button {
-  border: none;
-  background: transparent;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--ink-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition: background-color 0.14s ease, color 0.14s ease;
-}
-
-.theme-switch button[aria-pressed='true'] {
-  background: var(--gemini-soft);
-  color: var(--ink);
-}
-
-.theme-switch button:hover:not([aria-pressed='true']) {
-  color: var(--ink);
+@media (hover: hover) {
+  .theme-cycle-btn:hover {
+    background: var(--active-soft, var(--gemini-soft));
+    transform: translate(-1px, -1px);
+  }
 }
 
 /* Main container */
@@ -1590,6 +1580,89 @@ dialog.cel-dialog[data-dragging='true'] {
   color: var(--ink);
 }
 
+.share-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--surface-subtle);
+}
+
+.share-tab {
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink-muted);
+  padding: 8px 12px;
+  min-block-size: 38px;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.share-tab[aria-selected='true'] {
+  background: var(--surface-raised);
+  border-color: var(--ink);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--cel-shadow-color);
+}
+
+.share-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset-inline: 18px;
+  inset-block-end: 3px;
+  border-block-end: 3px solid var(--active-main);
+  border-radius: 2px;
+}
+
+.share-tabpanel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.share-og-note {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.share-demo-callout {
+  border: 2.5px dashed var(--divider-color);
+  border-radius: 18px;
+  padding: 18px 16px;
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.share-demo-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.share-demo-callout-body {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
 .share-form {
   border-block-start: 2px dashed var(--divider-color);
   padding-block-start: 12px;
@@ -1819,10 +1892,6 @@ dialog.cel-dialog[data-dragging='true'] {
   z-index: 80;
 }
 
-.topbar-mobile-cycle {
-  display: none;
-}
-
 .dock-primary-label-mobile {
   display: none;
 }
@@ -1996,28 +2065,13 @@ dialog.cel-dialog[data-dragging='true'] {
     flex-shrink: 0;
   }
 
-  .topbar-desktop-seg {
-    display: none;
-  }
-
-  .topbar-mobile-cycle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    border: var(--cel-border-thin);
-    border-radius: var(--radius-pill);
-    background: var(--surface-raised);
-    color: var(--ink);
-    min-inline-size: 32px;
+  .theme-cycle-btn {
+    inline-size: 32px;
     block-size: 32px;
-    padding: 0 8px;
-    font-size: 11.5px;
-    font-weight: 800;
-    box-shadow: 2px 2px 0 var(--cel-shadow-color);
   }
 
-  .topbar-roster-label {
+  .topbar-roster-label,
+  .topbar-sample-label {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -2026,22 +2080,8 @@ dialog.cel-dialog[data-dragging='true'] {
     white-space: nowrap;
   }
 
-  .topbar-roster-btn {
-    min-inline-size: 32px;
-    block-size: 32px;
-    padding: 0 8px;
-  }
-
-  .motion-toggle-label {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .motion-toggle-btn {
+  .topbar-roster-btn,
+  .topbar-sample-btn {
     min-inline-size: 32px;
     block-size: 32px;
     padding: 0 8px;

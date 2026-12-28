@@ -10,6 +10,7 @@ describe('resolveAnimatedPortraitUrls', () => {
     for (const id of MAIN_MODELS) {
       expect(resolveAnimatedPortraitUrls(PERSONAS[id])).toEqual({
         mp4: `${DEFAULT_ANIMATED_ASSETS_BASE}/${id}.mp4`,
+        poster: `${DEFAULT_ANIMATED_ASSETS_BASE}/${id}-poster.jpg`,
         webm: undefined,
       });
     }
@@ -22,6 +23,7 @@ describe('resolveAnimatedPortraitUrls', () => {
     );
     expect(resolved).toEqual({
       mp4: 'https://aideck.dev/assets/live/gemini.mp4',
+      poster: 'https://aideck.dev/assets/live/gemini-poster.jpg',
       webm: undefined,
     });
   });

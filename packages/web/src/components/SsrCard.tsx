@@ -116,6 +116,7 @@ export function SsrCard({
   const [motionOverride, setMotionOverride] = useState<MotionOverride>('auto');
   const [readyKey, setReadyKey] = useState<string | null>(null);
   const [erroredKeys, setErroredKeys] = useState<Record<string, true>>({});
+  const [erroredPosters, setErroredPosters] = useState<Record<string, true>>({});
   const [localBurstSeq, setLocalBurstSeq] = useState(0);
   const [activeSwitchDir, setActiveSwitchDir] = useState<SwipeDirection | null>(null);
 
@@ -271,7 +272,12 @@ export function SsrCard({
     setErroredKeys((prev) => (prev[videoKey] ? prev : { ...prev, [videoKey]: true }));
   };
 
-  const showLiveToggle = hasLiveCandidate && (isVideoReady || !isLiveActive);
+  const livePosterUrl =
+    isLiveActive && animatedSources && !erroredPosters[animatedSources.poster]
+      ? animatedSources.poster
+      : p.portraitPath;
+
+  const showLiveToggle = hasLiveCandidate;
   const totalBurstSeq = burstSignal + localBurstSeq;
 
   const unlockedLabel =
@@ -333,8 +339,13 @@ export function SsrCard({
               <div className="ssr-face ssr-front">
                 <div className="ssr-art">
                   <img
-                    src={p.portraitPath}
+                    src={livePosterUrl}
                     alt={`${p.name} — ${p.role[lang]}`}
+                    onError={() => {
+                      if (animatedSources && livePosterUrl === animatedSources.poster) {
+                        setErroredPosters((prev) => ({ ...prev, [animatedSources.poster]: true }));
+                      }
+                    }}
                     style={
                       view.unlocked
                         ? undefined
@@ -351,7 +362,7 @@ export function SsrCard({
                       muted
                       playsInline
                       preload="auto"
-                      poster={p.portraitPath}
+                      poster={livePosterUrl}
                       width={540}
                       height={810}
                       aria-hidden="true"

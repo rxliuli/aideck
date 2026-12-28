@@ -74,6 +74,7 @@ export interface WrappedReport {
   version: 1;
   year: number;
   generatedAt: string; // ISO string
+  lang?: Lang; // Language selected when sharing so OG metadata & /s/:id match
   handle?: string; // Optional user-provided display handle when sharing
   primaryModel: MainModelFamily;
   rarity: 'SSR' | 'SR' | 'UR';
