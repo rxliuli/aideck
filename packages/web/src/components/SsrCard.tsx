@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
 import {
   AGENT_LABELS,
   ARCHETYPES,
@@ -9,6 +17,8 @@ import {
   type MainModelFamily,
   type WrappedReport,
 } from '@aideck/shared';
+import { Pause, Play } from 'lucide-react';
+import { resolveAnimatedPortraitUrls } from '../lib/media';
 import { computeCardTilt, NEUTRAL_TILT, type CardTiltMetrics } from '../lib/tilt';
 import { resolveCardView } from '../lib/view-model';
 
@@ -18,7 +28,10 @@ interface Props {
   lang: Lang;
   flipped: boolean;
   onToggleFlip: () => void;
+  animatedAssetsBaseUrl?: string;
 }
+
+type MotionOverride = 'auto' | 'live' | 'static';
 
 function writeTiltVars(el: HTMLElement | null, m: CardTiltMetrics) {
   if (!el) return;
@@ -30,7 +43,32 @@ function writeTiltVars(el: HTMLElement | null, m: CardTiltMetrics) {
   el.style.setProperty('--holo-opacity', String(m.intensity));
 }
 
-export function SsrCard({ report, displayModel, lang, flipped, onToggleFlip }: Props) {
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches);
+    setReduced(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return reduced;
+}
+
+export function SsrCard({
+  report,
+  displayModel,
+  lang,
+  flipped,
+  onToggleFlip,
+  animatedAssetsBaseUrl,
+}: Props) {
   const modelId = displayModel ?? report.primaryModel;
   const p = PERSONAS[modelId];
   const t = COPY[lang];
@@ -41,7 +79,20 @@ export function SsrCard({ report, displayModel, lang, flipped, onToggleFlip }: P
   const tiltRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
   const pendingRef = useRef<{ x: number; y: number } | null>(null);
-  const reducedMotionRef = useRef<boolean>(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [motionOverride, setMotionOverride] = useState<MotionOverride>('auto');
+  const [readyKey, setReadyKey] = useState<string | null>(null);
+  const [erroredKeys, setErroredKeys] = useState<Record<string, true>>({});
+
+  const animatedSources = useMemo(
+    () => resolveAnimatedPortraitUrls(p, animatedAssetsBaseUrl),
+    [p, animatedAssetsBaseUrl],
+  );
+  const videoKey = animatedSources ? `${modelId}|${animatedSources.mp4}` : null;
+  const videoErrored = videoKey ? Boolean(erroredKeys[videoKey]) : false;
+  const hasLiveCandidate = Boolean(animatedSources && view.unlocked && !videoErrored);
 
   const resetTilt = useCallback(() => {
     if (rafRef.current !== null) {
@@ -56,27 +107,47 @@ export function SsrCard({ report, displayModel, lang, flipped, onToggleFlip }: P
     }
   }, []);
 
+  // Immediately honor runtime switches to prefers-reduced-motion: reduce
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotionRef.current = mq.matches;
-    if (mq.matches) resetTilt();
-    const onChange = (e: MediaQueryListEvent) => {
-      reducedMotionRef.current = e.matches;
-      if (e.matches) resetTilt();
-    };
-    mq.addEventListener('change', onChange);
+    if (prefersReducedMotion) {
+      resetTilt();
+      setMotionOverride('auto');
+    }
+  }, [prefersReducedMotion, resetTilt]);
+
+  useEffect(() => {
     return () => {
-      mq.removeEventListener('change', onChange);
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
       }
     };
-  }, [resetTilt]);
+  }, []);
+
+  const isLiveActive =
+    hasLiveCandidate &&
+    (motionOverride === 'live' || (motionOverride === 'auto' && !prefersReducedMotion));
+
+  const isVideoReady = Boolean(videoKey && readyKey === videoKey);
+
+  // Pause hidden video when card is flipped to backside to save GPU/battery
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isLiveActive) return;
+    if (flipped) {
+      video.pause();
+    } else {
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // Autoplay blocked by browser policy; keep static JPG visible cleanly
+        });
+      }
+    }
+  }, [flipped, isLiveActive, videoKey]);
 
   const flushTilt = useCallback(() => {
     rafRef.current = null;
-    if (reducedMotionRef.current) return;
+    if (prefersReducedMotion) return;
     const coords = pendingRef.current;
     const sceneEl = sceneRef.current;
     const tiltEl = tiltRef.current;
@@ -89,19 +160,26 @@ export function SsrCard({ report, displayModel, lang, flipped, onToggleFlip }: P
     });
     tiltEl.classList.add('is-tilting');
     writeTiltVars(tiltEl, metrics);
-  }, []);
+  }, [prefersReducedMotion]);
 
   const handlePointerMove = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
       // Skip touch gestures so mobile scrolling and tap-to-flip stay completely native
-      if (e.pointerType === 'touch' || reducedMotionRef.current) return;
+      if (e.pointerType === 'touch' || prefersReducedMotion) return;
       pendingRef.current = { x: e.clientX, y: e.clientY };
       if (rafRef.current === null) {
         rafRef.current = window.requestAnimationFrame(flushTilt);
       }
     },
-    [flushTilt],
+    [flushTilt, prefersReducedMotion],
   );
+
+  const markVideoError = () => {
+    if (!videoKey) return;
+    setErroredKeys((prev) => (prev[videoKey] ? prev : { ...prev, [videoKey]: true }));
+  };
+
+  const showLiveToggle = hasLiveCandidate && (isVideoReady || !isLiveActive);
 
   const unlockedLabel =
     lang === 'zh'
@@ -151,6 +229,36 @@ export function SsrCard({ report, displayModel, lang, flipped, onToggleFlip }: P
                       : { filter: 'grayscale(0.85) opacity(0.62)' }
                   }
                 />
+                {isLiveActive && animatedSources && videoKey && (
+                  <video
+                    key={videoKey}
+                    ref={videoRef}
+                    className={`ssr-video ${isVideoReady ? 'is-ready' : ''}`}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    preload="auto"
+                    poster={p.portraitPath}
+                    width={540}
+                    height={810}
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    disablePictureInPicture
+                    onLoadedData={() => setReadyKey(videoKey)}
+                    onCanPlay={() => setReadyKey(videoKey)}
+                    onError={markVideoError}
+                  >
+                    {animatedSources.webm && (
+                      <source src={animatedSources.webm} type="video/webm" />
+                    )}
+                    <source
+                      src={animatedSources.mp4}
+                      type="video/mp4"
+                      onError={markVideoError}
+                    />
+                  </video>
+                )}
                 <div className="ssr-holo-foil" aria-hidden="true" />
                 <div className="ssr-holo-glare" aria-hidden="true" />
                 <div className="ssr-holo-sparkles" aria-hidden="true" />
@@ -264,9 +372,26 @@ export function SsrCard({ report, displayModel, lang, flipped, onToggleFlip }: P
           </div>
         </div>
       </div>
-      <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--ink-muted)' }}>
-        {t.tapToFlip}
-      </span>
+      <div className="ssr-footer-row">
+        <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--ink-muted)' }}>
+          {t.tapToFlip}
+        </span>
+        {showLiveToggle && (
+          <button
+            type="button"
+            className={`live-toggle-btn ${isLiveActive ? 'is-live' : ''}`}
+            aria-label={isLiveActive ? t.portraitToggleToStatic : t.portraitToggleToLive}
+            onClick={() => setMotionOverride(isLiveActive ? 'static' : 'live')}
+          >
+            {isLiveActive ? (
+              <Pause size={11} aria-hidden="true" />
+            ) : (
+              <Play size={11} aria-hidden="true" />
+            )}
+            <span>{isLiveActive ? t.portraitLiveBadge : t.portraitStaticBadge}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

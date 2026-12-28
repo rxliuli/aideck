@@ -4,6 +4,7 @@ export interface LocalBootstrap {
   mode: 'local';
   report: WrappedReport;
   shareApiBase: string;
+  animatedAssetsBaseUrl?: string;
 }
 
 export const DEMO_REPORT: WrappedReport = {

@@ -68,6 +68,7 @@ export function App() {
   const [report, setReport] = useState<WrappedReport>(DEMO_REPORT);
   const [isDemo, setIsDemo] = useState(false);
   const [shareApiBase, setShareApiBase] = useState('');
+  const [animatedAssetsBaseUrl, setAnimatedAssetsBaseUrl] = useState('');
   const [displayModel, setDisplayModel] = useState<MainModelFamily>('gemini');
   const [flipped, setFlipped] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -142,6 +143,7 @@ export function App() {
         setReport(target);
         setDisplayModel(target.primaryModel);
         setShareApiBase(local.shareApiBase);
+        setAnimatedAssetsBaseUrl(local.animatedAssetsBaseUrl ?? '');
         setIsDemo(!hasRealData);
         setScreen('ripping');
       } else {
@@ -479,6 +481,7 @@ export function App() {
               lang={lang}
               flipped={flipped}
               onToggleFlip={() => setFlipped((f) => !f)}
+              animatedAssetsBaseUrl={animatedAssetsBaseUrl}
             />
 
             <div className="side-col">
@@ -536,6 +539,7 @@ export function App() {
               lang={lang}
               flipped={flipped}
               onToggleFlip={() => setFlipped((f) => !f)}
+              animatedAssetsBaseUrl={animatedAssetsBaseUrl}
             />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

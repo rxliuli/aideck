@@ -601,13 +601,64 @@
   background: var(--card-soft, var(--gemini-soft));
 }
 
-.ssr-art img {
+.ssr-art img,
+.ssr-art video.ssr-video {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
   transform: scale(1.03);
+}
+
+.ssr-art video.ssr-video {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.ssr-art video.ssr-video.is-ready {
+  opacity: 1;
+}
+
+.ssr-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.live-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--paper);
+  color: var(--ink-muted);
+  padding: 3px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 2px 2px 0 var(--cel-shadow-color);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-toggle-btn {
+    transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+  }
+
+  .live-toggle-btn:hover {
+    transform: translate(-1px, -1px);
+  }
+}
+
+.live-toggle-btn.is-live {
+  background: var(--gemini-soft);
+  color: var(--ink);
 }
 
 /* Holographic foil glare, prismatic sheen, and sparkle highlights (default static/off for reduced-motion) */
@@ -715,7 +766,6 @@
     transition: opacity 0.24s ease;
   }
 }
-
 .ssr-top-pills {
   position: absolute;
   inset-block-start: 11px;

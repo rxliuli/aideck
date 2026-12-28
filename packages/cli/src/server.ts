@@ -14,6 +14,8 @@ const MIME: Record<string, string> = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.ico': 'image/x-icon',
 };
 
@@ -45,6 +47,7 @@ export async function startLocalPreviewServer(opts: {
     opts.shareEndpoint ||
     process.env.AIDECK_SHARE_URL ||
     '';
+  const animatedAssetsBaseUrl = process.env.AIDECK_MEDIA_BASE_URL || '';
 
   const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
@@ -60,6 +63,7 @@ export async function startLocalPreviewServer(opts: {
           mode: 'local',
           report: opts.report,
           shareApiBase,
+          animatedAssetsBaseUrl,
         }),
       );
       return;
@@ -71,14 +75,20 @@ export async function startLocalPreviewServer(opts: {
       return;
     }
 
-    // Serve static SPA assets from webDist
+    // Serve static SPA assets from webDist (return true 404 for missing /assets/* files)
     const safeRel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
     const candidate = path.resolve(webDist, safeRel);
     const insideWeb = candidate.startsWith(path.resolve(webDist));
-    const targetFile =
-      insideWeb && fs.existsSync(candidate) && fs.statSync(candidate).isFile()
-        ? candidate
-        : path.join(webDist, 'index.html');
+    const fileExists =
+      insideWeb && fs.existsSync(candidate) && fs.statSync(candidate).isFile();
+
+    if (!fileExists && pathname.startsWith('/assets/')) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Asset not found');
+      return;
+    }
+
+    const targetFile = fileExists ? candidate : path.join(webDist, 'index.html');
 
     if (!fs.existsSync(targetFile)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });

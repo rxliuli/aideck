@@ -68,6 +68,10 @@ export interface CopyDict {
   posterThemeLabel: string;
   posterThemeLight: string;
   posterThemeNight: string;
+  portraitLiveBadge: string;
+  portraitStaticBadge: string;
+  portraitToggleToStatic: string;
+  portraitToggleToLive: string;
 }
 
 export const COPY: Record<Lang, CopyDict> = {
@@ -141,6 +145,10 @@ export const COPY: Record<Lang, CopyDict> = {
     posterThemeLabel: '海报卡片风格',
     posterThemeLight: '晴空浅色卡',
     posterThemeNight: '星夜暗色卡',
+    portraitLiveBadge: '动态 LIVE',
+    portraitStaticBadge: '静态立绘',
+    portraitToggleToStatic: '切换为静态立绘（暂停动态立绘）',
+    portraitToggleToLive: '切换为动态立绘（播放动态立绘）',
   },
   en: {
     brandSub: '2026',
@@ -212,6 +220,10 @@ export const COPY: Record<Lang, CopyDict> = {
     posterThemeLabel: 'Card Poster Theme',
     posterThemeLight: 'Light Card',
     posterThemeNight: 'Night Card',
+    portraitLiveBadge: 'LIVE',
+    portraitStaticBadge: 'STATIC',
+    portraitToggleToStatic: 'Switch to static portrait (pause live motion)',
+    portraitToggleToLive: 'Switch to live portrait (play live motion)',
   },
   jp: {
     brandSub: '2026',
@@ -283,6 +295,10 @@ export const COPY: Record<Lang, CopyDict> = {
     posterThemeLabel: 'ポスターカードテーマ',
     posterThemeLight: 'ライトカード',
     posterThemeNight: 'ナイトカード',
+    portraitLiveBadge: 'LIVE',
+    portraitStaticBadge: '静止画',
+    portraitToggleToStatic: '静止イラストに切り替え（アニメ停止）',
+    portraitToggleToLive: 'ライブイラストに切り替え（アニメ再生）',
   },
 };
 

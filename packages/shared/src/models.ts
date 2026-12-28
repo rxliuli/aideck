@@ -66,6 +66,10 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
     accentDeep: '#2448b8',
     bgTint: '#eef5ff',
     portraitPath: '/assets/gemini.jpg',
+    animatedPortrait: {
+      mp4: 'gemini.mp4',
+      webm: 'gemini.webm',
+    },
     role: {
       zh: '哈基米紫蓝猫娘',
       en: 'Hakimi Starlight Catgirl',
