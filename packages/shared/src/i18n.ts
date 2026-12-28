@@ -74,6 +74,12 @@ export interface CopyDict {
   portraitStaticBadge: string;
   portraitToggleToStatic: string;
   portraitToggleToLive: string;
+  tapOrSwipeToFlip: string;
+  motionPauseBtn: string;
+  motionPlayBtn: string;
+  loadingLabel: string;
+  swipeDotsLabel: string;
+  shareOrSaveMobile: string;
 }
 
 export const COPY: Record<Lang, CopyDict> = {
@@ -153,6 +159,12 @@ export const COPY: Record<Lang, CopyDict> = {
     portraitStaticBadge: '静态立绘',
     portraitToggleToStatic: '切换为静态立绘（暂停动态立绘）',
     portraitToggleToLive: '切换为动态立绘（播放动态立绘）',
+    tapOrSwipeToFlip: '轻点翻面 · 左右滑切换角色',
+    motionPauseBtn: '暂停背景动效',
+    motionPlayBtn: '播放背景动效',
+    loadingLabel: '正在召唤你的 2026 Coding AI...',
+    swipeDotsLabel: '角色切换指示',
+    shareOrSaveMobile: '保存海报 / 分享',
   },
   en: {
     brandSub: '2026',
@@ -230,6 +242,12 @@ export const COPY: Record<Lang, CopyDict> = {
     portraitStaticBadge: 'STATIC',
     portraitToggleToStatic: 'Switch to static portrait (pause live motion)',
     portraitToggleToLive: 'Switch to live portrait (play live motion)',
+    tapOrSwipeToFlip: 'Tap to flip · Swipe left/right to switch',
+    motionPauseBtn: 'Pause ambient motion',
+    motionPlayBtn: 'Play ambient motion',
+    loadingLabel: 'Summoning your 2026 Coding AI...',
+    swipeDotsLabel: 'Character indicator',
+    shareOrSaveMobile: 'Save & Share',
   },
   jp: {
     brandSub: '2026',
@@ -307,6 +325,12 @@ export const COPY: Record<Lang, CopyDict> = {
     portraitStaticBadge: '静止画',
     portraitToggleToStatic: '静止イラストに切り替え（アニメ停止）',
     portraitToggleToLive: 'ライブイラストに切り替え（アニメ再生）',
+    tapOrSwipeToFlip: 'タップで裏面・左右スワイプでキャラ切替',
+    motionPauseBtn: '背景アニメを停止',
+    motionPlayBtn: '背景アニメを再生',
+    loadingLabel: '2026年 推しAIを召喚中...',
+    swipeDotsLabel: 'キャラ切替インジケーター',
+    shareOrSaveMobile: '保存・シェア',
   },
 };
 

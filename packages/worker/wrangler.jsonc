@@ -8,6 +8,12 @@
     "enabled": true,
     "head_sampling_rate": 1
   },
+  "routes": [
+    {
+      "pattern": "aideck.rxliuli.com",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
@@ -17,7 +23,7 @@
   "kv_namespaces": [
     {
       "binding": "SHARES",
-      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+      "id": "0b0cf365c5e04df5838a27bbb9a7255b"
     }
   ]
 }

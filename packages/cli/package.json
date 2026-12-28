@@ -24,14 +24,18 @@
     "anime"
   ],
   "license": "MIT",
-  "dependencies": {
-    "@aideck/shared": "workspace:*"
+  "homepage": "https://aideck.rxliuli.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rxliuli/aideck.git",
+    "directory": "packages/cli"
   },
   "scripts": {
-    "build": "bun build src/cli.ts --target=node --format=esm --outfile=dist/cli.js --banner='#!/usr/bin/env node' && rm -rf dist/web && cp -R ../web/dist dist/web && rm -rf dist/web/assets/live",
+    "build": "bun build src/cli.ts --target=node --format=esm --outfile=dist/cli.js --banner='#!/usr/bin/env node' && rm -rf dist/web && cp -R ../web/dist dist/web && rm -rf dist/web/assets/live && cp ../../README.md ./README.md",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@aideck/shared": "workspace:*",
     "@types/node": "^22.15.0"
   }
 }

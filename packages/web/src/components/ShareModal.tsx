@@ -9,6 +9,7 @@ import {
 import { Check, Copy, Download, Link2, Moon, Share2, Sun, X } from 'lucide-react';
 import { publishSharedReport } from '../lib/api';
 import { canvasToBlob, renderPosterCanvas, type PosterTheme } from '../lib/poster';
+import { useBottomSheet } from '../lib/useBottomSheet';
 
 interface Props {
   open: boolean;
@@ -30,6 +31,8 @@ export function ShareModal({
   onToast,
 }: Props) {
   const dlgRef = useRef<HTMLDialogElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const t = COPY[lang];
   const p = PERSONAS[displayModel];
 
@@ -40,15 +43,13 @@ export function ShareModal({
   const [shareUrl, setShareUrl] = useState<string>('');
   const [publishing, setPublishing] = useState(false);
 
-  useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) {
-      dlg.showModal();
-    } else if (!open && dlg.open) {
-      dlg.close();
-    }
-  }, [open]);
+  const { requestClose } = useBottomSheet({
+    open,
+    onClose,
+    dialogRef: dlgRef,
+    headerRef: headRef,
+    bodyRef,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -127,22 +128,29 @@ export function ShareModal({
     <dialog
       ref={dlgRef}
       className="cel-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dlgRef.current) onClose();
-      }}
+      aria-labelledby="share-dialog-title"
+      {...({ closedby: 'any' } as Record<string, string>)}
     >
-      <div className="dlg-head">
-        <strong style={{ fontSize: '15.5px' }}>{t.shareDialogTitle}</strong>
-        <button className="cel-btn cel-btn--sm" type="button" onClick={onClose} aria-label="Close">
-          <X size={14} />
-        </button>
+      <div ref={headRef} className="dlg-head">
+        <div className="sheet-grab-bar" aria-hidden="true">
+          <span className="sheet-grab-pill" />
+        </div>
+        <div className="dlg-head-row">
+          <h2 id="share-dialog-title" className="dlg-title" tabIndex={-1} autoFocus>
+            {t.shareDialogTitle}
+          </h2>
+          <button
+            className="cel-btn cel-btn--sm"
+            type="button"
+            onClick={requestClose}
+            aria-label="Close"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      <div className="dlg-body">
+      <div ref={bodyRef} className="dlg-body">
         <div className="ratio-row" role="group" aria-label="Poster format">
           <button
             type="button"
@@ -188,6 +196,8 @@ export function ShareModal({
 
         {previewUrl && (
           <img
+            key={`${format}-${posterTheme}`}
+            className="share-poster-preview"
             src={previewUrl}
             alt="Rendered cel anime poster preview"
             style={{

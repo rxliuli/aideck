@@ -13,7 +13,8 @@ function corsHeaders(origin: string | null): Record<string, string> {
   const allow =
     origin &&
     (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin) ||
-      origin.endsWith('.aideck.dev') ||
+      origin === 'https://aideck.rxliuli.com' ||
+      origin.endsWith('.rxliuli.com') ||
       origin.endsWith('.workers.dev'))
       ? origin
       : '*';

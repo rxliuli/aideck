@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   AGENT_LABELS,
   COPY,
-  detectBrowserLang,
+  MAIN_MODELS,
   MODEL_COLORS,
   PERSONAS,
   type Lang,
@@ -16,6 +16,8 @@ import {
   Layers,
   Monitor,
   Moon,
+  Pause,
+  Play,
   RefreshCw,
   RotateCcw,
   Share2,
@@ -25,11 +27,21 @@ import {
   Swords,
   Terminal,
 } from 'lucide-react';
+import { AmbientMotionLayer } from './components/AmbientMotionLayer';
 import { PackRipReveal } from './components/BoosterPack';
+import { LanguageMenu } from './components/LanguageMenu';
 import { RosterModal } from './components/RosterModal';
 import { ShareModal } from './components/ShareModal';
-import { SsrCard } from './components/SsrCard';
+import { SsrCard, type CardSwitchSignal } from './components/SsrCard';
 import { DEMO_REPORT, fetchLocalReport, fetchSharedReport } from './lib/api';
+import {
+  LANG_STORAGE_KEY,
+  applyHtmlLang,
+  parseStoredLang,
+  persistLang,
+  readStoredLang,
+} from './lib/lang';
+import { cycleOrderedItem, type SwipeDirection } from './lib/swipe';
 import {
   THEME_STORAGE_KEY,
   applyThemePreference,
@@ -56,7 +68,7 @@ const SUPPORTED_AGENTS = [
 ];
 
 export function App() {
-  const [lang, setLang] = useState<Lang>(() => detectBrowserLang());
+  const [lang, setLang] = useState<Lang>(() => readStoredLang());
   const [themePref, setThemePref] = useState<ThemePreference>(() => readStoredThemePreference());
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -75,7 +87,20 @@ export function App() {
   const [shareOpen, setShareOpen] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const [motionPaused, setMotionPaused] = useState(false);
+  const [curtainSeq, setCurtainSeq] = useState(0);
+  const [burstSignal, setBurstSignal] = useState(0);
+  const [switchSignal, setSwitchSignal] = useState<CardSwitchSignal>({ seq: 0, dir: 'next' });
+  const [pillRect, setPillRect] = useState<{
+    left: number;
+    width: number;
+    locked: boolean;
+    animated: boolean;
+  } | null>(null);
   const modelBarRef = useRef<HTMLDivElement>(null);
+  const modelTrackRef = useRef<HTMLDivElement>(null);
+  const curtainTimerRef = useRef<number | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
 
   const t = COPY[lang];
 
@@ -86,6 +111,10 @@ export function App() {
   useEffect(() => {
     applyThemePreference(themePref);
   }, [themePref]);
+
+  useEffect(() => {
+    applyHtmlLang(lang);
+  }, [lang]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -102,9 +131,19 @@ export function App() {
       if (e.key === THEME_STORAGE_KEY || e.key === null) {
         setThemePref(parseThemePreference(e.newValue));
       }
+      if (e.key === LANG_STORAGE_KEY || e.key === null) {
+        const parsed = parseStoredLang(e.newValue);
+        setLang(parsed ?? readStoredLang());
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const handleLangChange = useCallback((next: Lang) => {
+    setLang(next);
+    persistLang(next);
+    applyHtmlLang(next);
   }, []);
 
   const handleThemeChange = useCallback((next: ThemePreference) => {
@@ -172,6 +211,7 @@ export function App() {
   };
 
   const sortedViews = useMemo(() => resolveSortedCardViews(report), [report]);
+  const orderedModels = useMemo(() => sortedViews.map((v) => v.model), [sortedViews]);
   const unlockedViews = useMemo(
     () => sortedViews.filter((v) => v.unlocked),
     [sortedViews],
@@ -180,6 +220,147 @@ export function App() {
     () => sortedViews.filter((v) => !v.unlocked),
     [sortedViews],
   );
+
+  const selectModel = useCallback(
+    (nextModel: MainModelFamily, explicitDir?: SwipeDirection) => {
+      if (nextModel === displayModel) return;
+      let dir: SwipeDirection = explicitDir ?? 'next';
+      if (!explicitDir) {
+        const curIdx = orderedModels.indexOf(displayModel);
+        const nextIdx = orderedModels.indexOf(nextModel);
+        if (curIdx >= 0 && nextIdx >= 0) {
+          dir = nextIdx > curIdx ? 'next' : 'prev';
+        }
+      }
+      setDisplayModel(nextModel);
+      setFlipped(false);
+      setSwitchSignal((prev) => ({ seq: prev.seq + 1, dir }));
+    },
+    [displayModel, orderedModels],
+  );
+
+  const handleSwipeSwitch = useCallback(
+    (dir: SwipeDirection) => {
+      const nextModel = cycleOrderedItem(orderedModels, displayModel, dir);
+      selectModel(nextModel, dir);
+    },
+    [orderedModels, displayModel, selectModel],
+  );
+
+  // Measure active model button inside .model-bar-track for universal smooth sliding pill (works on iOS Safari, Chrome & Firefox)
+  useLayoutEffect(() => {
+    if (screen !== 'result') {
+      setPillRect(null);
+      return;
+    }
+    const track = modelTrackRef.current;
+    if (!track) return;
+
+    const syncPill = (animate: boolean) => {
+      const activeBtn = track.querySelector<HTMLButtonElement>(`button[data-model="${displayModel}"]`);
+      if (!activeBtn) return;
+      const trackRect = track.getBoundingClientRect();
+      const btnRect = activeBtn.getBoundingClientRect();
+      const left = btnRect.left - trackRect.left;
+      const width = btnRect.width;
+      const locked = activeBtn.classList.contains('model-btn--locked');
+      setPillRect((prev) => ({
+        left,
+        width,
+        locked,
+        animated: animate && prev !== null,
+      }));
+    };
+
+    syncPill(true);
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncPill(false));
+    ro.observe(track);
+    return () => ro.disconnect();
+  }, [displayModel, screen, lang, sortedViews]);
+
+  // Scroll ONLY the .model-bar container horizontally to center the active pill (never scrolls the viewport!)
+  useEffect(() => {
+    if (screen !== 'result') return;
+    const bar = modelBarRef.current;
+    if (!bar) return;
+    const activeBtn = bar.querySelector<HTMLButtonElement>(`button[data-model="${displayModel}"]`);
+    if (!activeBtn) return;
+
+    const barRect = bar.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+    const rawTarget =
+      bar.scrollLeft + (btnRect.left - barRect.left) - (bar.clientWidth - activeBtn.offsetWidth) / 2;
+    const maxScroll = Math.max(0, bar.scrollWidth - bar.clientWidth);
+    const targetLeft = Math.max(0, Math.min(maxScroll, rawTarget));
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (typeof bar.scrollTo === 'function') {
+      bar.scrollTo({
+        left: targetLeft,
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+    } else {
+      bar.scrollLeft = targetLeft;
+    }
+  }, [displayModel, screen]);
+
+  // Desktop ArrowLeft / ArrowRight quick character switch on result stage
+  useEffect(() => {
+    if (screen !== 'result' || shareOpen || rosterOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target instanceof Node ? e.target : null;
+      const el = target instanceof HTMLElement ? target : null;
+      if (
+        el &&
+        (el.tagName === 'INPUT' ||
+          el.tagName === 'TEXTAREA' ||
+          el.tagName === 'SELECT' ||
+          el.isContentEditable)
+      ) {
+        return;
+      }
+      if (target && modelBarRef.current?.contains(target)) {
+        return;
+      }
+      e.preventDefault();
+      handleSwipeSwitch(e.key === 'ArrowRight' ? 'next' : 'prev');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screen, shareOpen, rosterOpen, handleSwipeSwitch]);
+
+  useEffect(() => {
+    return () => {
+      if (curtainTimerRef.current !== null) window.clearTimeout(curtainTimerRef.current);
+      if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
+    };
+  }, []);
+
+  const triggerRevealCurtain = useCallback(() => {
+    if (curtainTimerRef.current !== null) window.clearTimeout(curtainTimerRef.current);
+    setCurtainSeq((n) => n + 1);
+    curtainTimerRef.current = window.setTimeout(() => {
+      setCurtainSeq(0);
+      curtainTimerRef.current = null;
+    }, 980);
+  }, []);
+
+  const finishUnpackToResult = useCallback(() => {
+    setScreen('result');
+    if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = window.setTimeout(() => {
+      setBurstSignal((n) => n + 1);
+      burstTimerRef.current = null;
+    }, 120);
+  }, []);
 
   const secondaryModels = useMemo(() => {
     return sortedViews
@@ -252,9 +433,21 @@ export function App() {
   }, [screen, sortedViews]);
 
   const persona = PERSONAS[displayModel];
+  const activeAccentModel: MainModelFamily =
+    screen === 'home' || screen === 'loading' ? getTopModel(report) : displayModel;
+  const shellThemeStyle = {
+    '--active-main': `var(--${activeAccentModel}-main)`,
+    '--active-soft': `var(--${activeAccentModel}-soft)`,
+    '--active-deep': `var(--${activeAccentModel}-deep)`,
+  } as CSSProperties;
 
   return (
-    <div className="app-shell">
+    <div
+      className="app-shell"
+      style={shellThemeStyle}
+      data-motion-paused={motionPaused ? 'true' : 'false'}
+    >
+      <AmbientMotionLayer curtainSeq={curtainSeq} />
       <header className="topbar">
         <button
           type="button"
@@ -266,7 +459,7 @@ export function App() {
         >
           <span className="brand-dot">✦</span>
           <span>
-            AI DECK <span style={{ color: 'var(--gemini-main)' }}>{report.year}</span>
+            AI DECK <span style={{ color: 'var(--active-main)' }}>{report.year}</span>
           </span>
         </button>
 
@@ -287,14 +480,51 @@ export function App() {
           {(screen === 'result' || screen === 'visitor') && (
             <button
               type="button"
-              className="cel-btn cel-btn--sm"
+              className="cel-btn cel-btn--sm topbar-roster-btn"
+              aria-label={t.rosterBtn}
+              title={t.rosterBtn}
               onClick={() => setRosterOpen(true)}
             >
-              <Layers size={13} />
-              {t.rosterBtn}
+              <Layers size={13} aria-hidden="true" />
+              <span className="topbar-roster-label">{t.rosterBtn}</span>
             </button>
           )}
-          <div className="theme-switch" role="group" aria-label={t.themeSwitchLabel}>
+          <button
+            type="button"
+            className="motion-toggle-btn"
+            aria-label={motionPaused ? t.motionPlayBtn : t.motionPauseBtn}
+            title={motionPaused ? t.motionPlayBtn : t.motionPauseBtn}
+            onClick={() => setMotionPaused((p) => !p)}
+          >
+            {motionPaused ? (
+              <Play size={12} aria-hidden="true" />
+            ) : (
+              <Pause size={12} aria-hidden="true" />
+            )}
+            <span className="motion-toggle-label">
+              {motionPaused ? t.motionPlayBtn : t.motionPauseBtn}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="topbar-mobile-cycle"
+            aria-label={`${t.themeSwitchLabel}: ${themePref === 'auto' ? t.themeAuto : themePref === 'light' ? t.themeLight : t.themeDark}`}
+            title={t.themeSwitchLabel}
+            onClick={() => {
+              const order: ThemePreference[] = ['auto', 'light', 'dark'];
+              const next = order[(order.indexOf(themePref) + 1) % order.length]!;
+              handleThemeChange(next);
+            }}
+          >
+            {themePref === 'auto' ? (
+              <Monitor size={13} aria-hidden="true" />
+            ) : themePref === 'light' ? (
+              <Sun size={13} aria-hidden="true" />
+            ) : (
+              <Moon size={13} aria-hidden="true" />
+            )}
+          </button>
+          <div className="theme-switch topbar-desktop-seg" role="group" aria-label={t.themeSwitchLabel}>
             {(
               [
                 {
@@ -330,30 +560,58 @@ export function App() {
               </button>
             ))}
           </div>
-          <div className="lang-switch" role="group" aria-label="Language">
-            {(['zh', 'en', 'jp'] as Lang[]).map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={lang === code}
-                onClick={() => setLang(code)}
-              >
-                {code === 'zh' ? '中' : code === 'en' ? 'EN' : '日'}
-              </button>
-            ))}
-          </div>
+          <LanguageMenu lang={lang} onChange={handleLangChange} />
         </div>
       </header>
 
       <main className="main-area">
         {screen === 'loading' && (
-          <div style={{ fontWeight: 800, color: 'var(--ink-muted)' }}>✦ Loading AI DECK...</div>
+          <div className="op-loader" role="status" aria-live="polite">
+            <div className="op-loader-row" aria-hidden="true">
+              {MAIN_MODELS.map((m, idx) => (
+                <div
+                  key={m}
+                  className="op-loader-unit"
+                  style={
+                    {
+                      '--idx': String(idx),
+                      '--c': `var(--${m}-main)`,
+                    } as CSSProperties
+                  }
+                >
+                  <div className="op-loader-star" />
+                  <div className="op-loader-shadow" />
+                </div>
+              ))}
+            </div>
+            <div className="op-loader-label">✦ {t.loadingLabel}</div>
+          </div>
         )}
 
         {screen === 'home' && (
           <section className="home-grid anim-pop">
             <div className="pack-stage">
               <div className="pack-glow" />
+              <span
+                className="pack-sparkle"
+                aria-hidden="true"
+                style={{ top: '12px', left: '16px', '--sz': '24px', '--col': 'var(--badge-gold-bg)', '--dur': '3.4s' } as CSSProperties}
+              />
+              <span
+                className="pack-sparkle"
+                aria-hidden="true"
+                style={{ top: '46px', right: '14px', '--sz': '20px', '--col': 'var(--active-main)', '--dur': '4s', '--del': '-1.1s' } as CSSProperties}
+              />
+              <span
+                className="pack-sparkle"
+                aria-hidden="true"
+                style={{ bottom: '42px', left: '8px', '--sz': '18px', '--col': 'var(--grok-main)', '--dur': '3.8s', '--del': '-2s' } as CSSProperties}
+              />
+              <span
+                className="pack-sparkle"
+                aria-hidden="true"
+                style={{ bottom: '18px', right: '20px', '--sz': '22px', '--col': 'var(--badge-gold-bg)', '--dur': '4.3s', '--del': '-0.6s' } as CSSProperties}
+              />
               <div
                 className="booster-pack anim-float"
                 role="button"
@@ -481,7 +739,8 @@ export function App() {
           <PackRipReveal
             report={report}
             lang={lang}
-            onFinish={() => setScreen('result')}
+            onRevealCurtain={triggerRevealCurtain}
+            onFinish={finishUnpackToResult}
           />
         )}
 
@@ -527,10 +786,7 @@ export function App() {
                         type="button"
                         className="agent-badge"
                         style={{ cursor: 'pointer' }}
-                        onClick={() => {
-                          setDisplayModel(mv.model);
-                          setFlipped(false);
-                        }}
+                        onClick={() => selectModel(mv.model)}
                       >
                         <span
                           className="model-dot"
@@ -553,6 +809,9 @@ export function App() {
               flipped={flipped}
               onToggleFlip={() => setFlipped((f) => !f)}
               animatedAssetsBaseUrl={animatedAssetsBaseUrl}
+              switchSignal={switchSignal}
+              burstSignal={burstSignal}
+              onSwipeSwitch={handleSwipeSwitch}
             />
 
             <div className="side-col">
@@ -611,6 +870,9 @@ export function App() {
               flipped={flipped}
               onToggleFlip={() => setFlipped((f) => !f)}
               animatedAssetsBaseUrl={animatedAssetsBaseUrl}
+              switchSignal={switchSignal}
+              burstSignal={burstSignal}
+              onSwipeSwitch={handleSwipeSwitch}
             />
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -621,7 +883,10 @@ export function App() {
                 <span style={{ color: `var(--${displayModel}-main)` }}>{persona.name}</span>
               </h1>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+              <div
+                className="visitor-stats-grid"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}
+              >
                 <div className="sticker-card">
                   <h3><Flame size={14} />{t.statDays}</h3>
                   <div className="big">{report.activeDays} {t.daysUnit}</div>
@@ -688,101 +953,119 @@ export function App() {
             aria-label="Model preview switcher"
             {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)}
           >
-            {unlockedViews.length > 0 && (
-              <div className="model-bar-group" role="group" aria-label="Unlocked models">
-                {unlockedViews.map((mv) => (
-                  <button
-                    key={mv.model}
-                    type="button"
-                    className="model-btn"
-                    aria-pressed={displayModel === mv.model}
-                    onClick={() => {
-                      setDisplayModel(mv.model);
-                      setFlipped(false);
-                    }}
-                  >
-                    <span
-                      className="model-dot"
-                      style={{ background: MODEL_COLORS[mv.model] }}
-                    />
-                    {mv.isPrimary ? '★ ' : ''}
-                    {PERSONAS[mv.model].name}
-                    <span className="model-share">{mv.shareLabel}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {unlockedViews.length > 0 && lockedViews.length > 0 && (
+            <div ref={modelTrackRef} className="model-bar-track">
               <span
-                className="model-bar-divider"
-                role="separator"
-                aria-orientation="vertical"
+                className={`model-bar-pill ${pillRect ? 'is-visible' : ''} ${pillRect?.animated ? 'is-animated' : ''} ${pillRect?.locked ? 'is-locked' : ''}`}
+                style={
+                  pillRect
+                    ? {
+                        width: `${pillRect.width}px`,
+                        transform: `translate3d(${pillRect.left}px, 0, 0)`,
+                      }
+                    : undefined
+                }
+                aria-hidden="true"
               />
-            )}
+              {unlockedViews.length > 0 && (
+                <div className="model-bar-group" role="group" aria-label="Unlocked models">
+                  {unlockedViews.map((mv) => (
+                    <button
+                      key={mv.model}
+                      type="button"
+                      data-model={mv.model}
+                      className="model-btn"
+                      aria-pressed={displayModel === mv.model}
+                      onClick={() => selectModel(mv.model)}
+                    >
+                      <span
+                        className="model-dot"
+                        style={{ background: MODEL_COLORS[mv.model] }}
+                      />
+                      {mv.isPrimary ? '★ ' : ''}
+                      {PERSONAS[mv.model].name}
+                      <span className="model-share">{mv.shareLabel}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
-            {lockedViews.length > 0 && (
-              <div className="model-bar-group" role="group" aria-label="Locked models">
-                {lockedViews.map((mv) => (
-                  <button
-                    key={mv.model}
-                    type="button"
-                    className="model-btn model-btn--locked"
-                    aria-pressed={displayModel === mv.model}
-                    onClick={() => {
-                      setDisplayModel(mv.model);
-                      setFlipped(false);
-                    }}
-                  >
-                    <span
-                      className="model-dot model-dot--locked"
-                      style={{ background: MODEL_COLORS[mv.model] }}
-                    />
-                    {PERSONAS[mv.model].name}
-                    <span className="model-share" aria-label="Locked">
-                      🔒
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
+              {unlockedViews.length > 0 && lockedViews.length > 0 && (
+                <span
+                  className="model-bar-divider"
+                  role="separator"
+                  aria-orientation="vertical"
+                />
+              )}
+
+              {lockedViews.length > 0 && (
+                <div className="model-bar-group" role="group" aria-label="Locked models">
+                  {lockedViews.map((mv) => (
+                    <button
+                      key={mv.model}
+                      type="button"
+                      data-model={mv.model}
+                      className="model-btn model-btn--locked"
+                      aria-pressed={displayModel === mv.model}
+                      onClick={() => selectModel(mv.model)}
+                    >
+                      <span
+                        className="model-dot model-dot--locked"
+                        style={{ background: MODEL_COLORS[mv.model] }}
+                      />
+                      {PERSONAS[mv.model].name}
+                      <span className="model-share" aria-label="Locked">
+                        🔒
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="dock-actions">
-            {isDemo && <span className="agent-badge agent-badge--gold">{t.demoBadge}</span>}
+            {isDemo && <span className="agent-badge agent-badge--gold dock-demo-badge">{t.demoBadge}</span>}
             <button
               type="button"
-              className="cel-btn cel-btn--sm"
-              onClick={() => setFlipped((f) => !f)}
+              className="cel-btn cel-btn--sm dock-action-icon-btn"
+              aria-label={t.flipBtn}
+              title={t.flipBtn}
+              onClick={() => {
+                setFlipped((f) => !f);
+                setBurstSignal((n) => n + 1);
+              }}
             >
-              <RefreshCw size={14} />
-              {t.flipBtn}
+              <RefreshCw size={14} aria-hidden="true" />
+              <span className="dock-action-icon-label">{t.flipBtn}</span>
             </button>
             <button
               type="button"
-              className="cel-btn cel-btn--sm"
+              className="cel-btn cel-btn--sm dock-action-icon-btn"
+              aria-label={t.replayScan}
+              title={t.replayScan}
               onClick={() => {
                 setFlipped(false);
                 setScreen('ripping');
               }}
             >
-              <RotateCcw size={14} />
-              {t.replayScan}
+              <RotateCcw size={14} aria-hidden="true" />
+              <span className="dock-action-icon-label">{t.replayScan}</span>
             </button>
             <button
               type="button"
-              className="cel-btn cel-btn--sky"
+              className="cel-btn cel-btn--sky dock-primary-share-btn"
               onClick={() => setShareOpen(true)}
             >
-              <Download size={15} />
-              {t.downloadPng}
+              <Download size={15} aria-hidden="true" />
+              <span className="dock-primary-label-desktop">{t.downloadPng}</span>
+              <span className="dock-primary-label-mobile">{t.shareOrSaveMobile}</span>
             </button>
             <button
               type="button"
-              className="cel-btn cel-btn--ink"
+              className="cel-btn cel-btn--ink dock-btn-desktop-only"
               onClick={() => setShareOpen(true)}
             >
-              <Share2 size={15} />
+              <Share2 size={15} aria-hidden="true" />
               {t.shareX}
             </button>
           </div>
@@ -805,10 +1088,7 @@ export function App() {
         report={report}
         lang={lang}
         activeModel={displayModel}
-        onSelectModel={(m) => {
-          setDisplayModel(m);
-          setFlipped(false);
-        }}
+        onSelectModel={(m) => selectModel(m)}
       />
 
       {toast && (

@@ -37,6 +37,8 @@ export interface LocalServerHandle {
   close: () => Promise<void>;
 }
 
+const DEFAULT_PUBLIC_ORIGIN = 'https://aideck.rxliuli.com';
+
 export async function startLocalPreviewServer(opts: {
   report: WrappedReport;
   port?: number;
@@ -46,8 +48,10 @@ export async function startLocalPreviewServer(opts: {
   const shareApiBase =
     opts.shareEndpoint ||
     process.env.AIDECK_SHARE_URL ||
-    '';
-  const animatedAssetsBaseUrl = process.env.AIDECK_MEDIA_BASE_URL || '';
+    DEFAULT_PUBLIC_ORIGIN;
+  const animatedAssetsBaseUrl =
+    process.env.AIDECK_MEDIA_BASE_URL ||
+    `${shareApiBase.replace(/\/+$/, '')}/assets/live`;
 
   const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');

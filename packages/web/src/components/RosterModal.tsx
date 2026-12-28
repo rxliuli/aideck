@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   COPY,
   PERSONAS,
@@ -7,6 +7,7 @@ import {
   type WrappedReport,
 } from '@aideck/shared';
 import { X } from 'lucide-react';
+import { useBottomSheet } from '../lib/useBottomSheet';
 import { resolveSortedCardViews } from '../lib/view-model';
 
 interface Props {
@@ -27,44 +28,45 @@ export function RosterModal({
   onSelectModel,
 }: Props) {
   const dlgRef = useRef<HTMLDialogElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const t = COPY[lang];
 
   const sortedViews = useMemo(() => resolveSortedCardViews(report), [report]);
-
-  useEffect(() => {
-    const dlg = dlgRef.current;
-    if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    else if (!open && dlg.open) dlg.close();
-  }, [open]);
+  const { requestClose } = useBottomSheet({
+    open,
+    onClose,
+    dialogRef: dlgRef,
+    headerRef: headRef,
+    bodyRef,
+  });
 
   return (
     <dialog
       ref={dlgRef}
       className="cel-dialog cel-dialog--wide"
       aria-labelledby="roster-dialog-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === dlgRef.current) onClose();
-      }}
+      {...({ closedby: 'any' } as Record<string, string>)}
     >
-      <div className="dlg-head">
-        <h2 id="roster-dialog-title" className="dlg-title">
-          ★ {report.year} {t.rosterDialogTitle}
-        </h2>
-        <button
-          className="cel-btn cel-btn--sm"
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-        >
-          <X size={14} aria-hidden="true" />
-        </button>
+      <div ref={headRef} className="dlg-head">
+        <div className="sheet-grab-bar" aria-hidden="true">
+          <span className="sheet-grab-pill" />
+        </div>
+        <div className="dlg-head-row">
+          <h2 id="roster-dialog-title" className="dlg-title" tabIndex={-1} autoFocus>
+            ★ {report.year} {t.rosterDialogTitle}
+          </h2>
+          <button
+            className="cel-btn cel-btn--sm"
+            type="button"
+            onClick={requestClose}
+            aria-label="Close"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
       </div>
-      <div className="dlg-body">
+      <div ref={bodyRef} className="dlg-body">
         <div className="roster-grid">
           {sortedViews.map((mv) => {
             const p = PERSONAS[mv.model];
@@ -73,7 +75,9 @@ export function RosterModal({
             const usageMeta = locked
               ? t.rosterLockedLabel
               : mv.sessions > 0
-                ? `${mv.sessions.toLocaleString()} ${t.sessionsUnit}${mv.activeDays > 0 ? ` · ${mv.activeDays} ${t.daysUnit}` : ''}`
+                ? lang === 'en'
+                  ? `${mv.sessions.toLocaleString()} runs${mv.activeDays > 0 ? ` · ${mv.activeDays}d` : ''}`
+                  : `${mv.sessions.toLocaleString()} ${t.sessionsUnit}${mv.activeDays > 0 ? ` · ${mv.activeDays} ${t.daysUnit}` : ''}`
                 : `SYNC ${mv.shareLabel} · ${p.subModel}`;
 
             return (
@@ -89,7 +93,7 @@ export function RosterModal({
                 }
                 onClick={() => {
                   onSelectModel(mv.model);
-                  onClose();
+                  requestClose();
                 }}
               >
                 <div
