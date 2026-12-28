@@ -1,0 +1,65 @@
+name: CLI Release
+
+# Publishes `aideck` to npm whenever packages/cli/package.json version changes,
+# via npm's OIDC Trusted Publishing — no NPM_TOKEN secret to store or rotate.
+# Requires a Trusted Publisher configured on npmjs.com for `aideck`, pointing at:
+#   - Owner/Repo: rxliuli/aideck
+#   - Workflow filename: cli-release.yml
+#   - Environment name: npm-publish
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/cli/package.json'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.version.outputs.changed }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - name: Check version change
+        id: version
+        uses: rxliuli/version-check@v1
+        with:
+          file: packages/cli/package.json
+
+  publish:
+    needs: version
+    # workflow_dispatch force-publishes: the retry path when the bump
+    # commit's run failed for unrelated reasons (npm rejects true republishes).
+    if: needs.version.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun test
+      - run: bun run typecheck
+      - name: Publish to npm
+        working-directory: packages/cli
+        # Use npm directly without setup-node's registry-url placeholder
+        # NODE_AUTH_TOKEN so npm 11+ performs OIDC Trusted Publishing cleanly.
+        run: npm publish --access public
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: 'v${{ needs.version.outputs.version }}'
+          name: 'v${{ needs.version.outputs.version }}'
+          generate_release_notes: true
+          draft: false
+          prerelease: false
