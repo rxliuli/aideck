@@ -1663,6 +1663,43 @@ dialog.cel-dialog[data-dragging='true'] {
   color: var(--ink-muted);
 }
 
+.cel-btn.is-copied {
+  border-color: var(--gpt-main);
+}
+
+.cel-btn:disabled {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cel-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .icon-spin {
+    animation: cel-spin 0.85s linear infinite;
+  }
+}
+
+.share-status-note {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--active-deep, var(--gemini-deep));
+  background: var(--active-soft, var(--gemini-soft));
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  padding: 7px 11px;
+  text-align: center;
+}
+
+.share-status-note.is-error {
+  color: var(--ink);
+  background: light-dark(#ffe3e3, #4a1f2d);
+}
+
 .share-form {
   border-block-start: 2px dashed var(--divider-color);
   padding-block-start: 12px;

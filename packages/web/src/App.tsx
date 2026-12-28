@@ -10,6 +10,7 @@ import {
   type WrappedReport,
 } from '@aideck/shared';
 import {
+  Check,
   Copy,
   Download,
   Flame,
@@ -48,6 +49,7 @@ import {
   readStoredThemePreference,
   type ThemePreference,
 } from './lib/theme';
+import { useCopyFeedback } from './lib/useCopyFeedback';
 import { getTopModel, resolveCardView, resolveSortedCardViews } from './lib/view-model';
 
 type Screen = 'loading' | 'home' | 'ripping' | 'result' | 'visitor';
@@ -87,8 +89,8 @@ export function App() {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareInitialTab, setShareInitialTab] = useState<ShareModalTab>('poster');
   const [rosterOpen, setRosterOpen] = useState(false);
-  const [toast, setToast] = useState('');
   const [curtainSeq, setCurtainSeq] = useState(0);
+  const cliCopy = useCopyFeedback();
   const [burstSignal, setBurstSignal] = useState(0);
   const [switchSignal, setSwitchSignal] = useState<CardSwitchSignal>({ seq: 0, dir: 'next' });
   const [pillRect, setPillRect] = useState<{
@@ -103,10 +105,6 @@ export function App() {
   const burstTimerRef = useRef<number | null>(null);
 
   const t = COPY[lang];
-
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-  }, []);
 
   useEffect(() => {
     applyThemePreference(themePref);
@@ -151,12 +149,6 @@ export function App() {
     persistThemePreference(next);
     applyThemePreference(next);
   }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(''), 2400);
-    return () => window.clearTimeout(id);
-  }, [toast]);
 
   useEffect(() => {
     let alive = true;
@@ -222,7 +214,7 @@ export function App() {
     } catch {
       // ignore clipboard errors in restricted contexts
     }
-    showToast(t.copiedCmd);
+    cliCopy.triggerCopied();
   };
 
   const sortedViews = useMemo(() => resolveSortedCardViews(report), [report]);
@@ -669,10 +661,14 @@ export function App() {
                 </code>
                 <button
                   type="button"
-                  className="cel-btn cel-btn--sky cel-btn--sm"
+                  className={`cel-btn cel-btn--sky cel-btn--sm ${cliCopy.copied ? 'is-copied' : ''}`}
                   onClick={copyCli}
                 >
-                  <Copy size={13} />
+                  {cliCopy.copied ? (
+                    <Check size={13} aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} aria-hidden="true" />
+                  )}
                   {t.copyCmd}
                 </button>
               </div>
@@ -911,10 +907,14 @@ export function App() {
                     <code>$ {t.cliCmd}</code>
                     <button
                       type="button"
-                      className="cel-btn cel-btn--warm cel-btn--sm"
+                      className={`cel-btn cel-btn--warm cel-btn--sm ${cliCopy.copied ? 'is-copied' : ''}`}
                       onClick={copyCli}
                     >
-                      <Copy size={13} />
+                      {cliCopy.copied ? (
+                        <Check size={13} aria-hidden="true" />
+                      ) : (
+                        <Copy size={13} aria-hidden="true" />
+                      )}
                       {t.visitorCtaBtn}
                     </button>
                   </div>
@@ -1070,7 +1070,6 @@ export function App() {
         isLocalMode={isLocalMode}
         isDemo={isDemo}
         initialTab={shareInitialTab}
-        onToast={showToast}
       />
 
       <RosterModal
@@ -1081,12 +1080,6 @@ export function App() {
         activeModel={displayModel}
         onSelectModel={(m) => selectModel(m)}
       />
-
-      {toast && (
-        <div className="cel-toast" role="status" aria-live="polite">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

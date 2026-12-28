@@ -20,6 +20,7 @@ import {
   Download,
   Image as ImageIcon,
   Link2,
+  Loader2,
   Moon,
   RefreshCw,
   Share2,
@@ -41,6 +42,8 @@ import {
   type PosterTheme,
 } from '../lib/poster';
 import { useBottomSheet } from '../lib/useBottomSheet';
+import { useCopyFeedback } from '../lib/useCopyFeedback';
+import { resolveCardView } from '../lib/view-model';
 
 export type ShareModalTab = 'poster' | 'link';
 
@@ -54,7 +57,6 @@ interface Props {
   isLocalMode: boolean;
   isDemo: boolean;
   initialTab?: ShareModalTab;
-  onToast: (msg: string) => void;
 }
 
 function normalizeDisplayHandle(raw: string): string | undefined {
@@ -76,7 +78,6 @@ export function ShareModal({
   isLocalMode,
   isDemo,
   initialTab = 'poster',
-  onToast,
 }: Props) {
   const dlgRef = useRef<HTMLDialogElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
@@ -99,7 +100,17 @@ export function ShareModal({
   const [canvasRef, setCanvasRef] = useState<HTMLCanvasElement | null>(null);
   const [savedShare, setSavedShare] = useState<SavedShareState | null>(null);
   const [shareUrl, setShareUrl] = useState<string>('');
+  const [publishedSig, setPublishedSig] = useState<string>('');
   const [publishing, setPublishing] = useState(false);
+  const [tweeting, setTweeting] = useState(false);
+  const [inlineStatus, setInlineStatus] = useState<{
+    text: string;
+    tone: 'info' | 'error';
+  } | null>(null);
+
+  const cliCopy = useCopyFeedback();
+  const linkCopy = useCopyFeedback();
+  const pngCopy = useCopyFeedback();
 
   const { requestClose } = useBottomSheet({
     open,
@@ -112,6 +123,7 @@ export function ShareModal({
   useEffect(() => {
     if (open) {
       setActiveTab(initialTab);
+      setInlineStatus(null);
     }
   }, [open, initialTab]);
 
@@ -154,6 +166,13 @@ export function ShareModal({
       handle: cleaned,
     };
   }, [report, previewHandle, isDemo]);
+
+  const cardView = useMemo(
+    () => resolveCardView(report, displayModel),
+    [report, displayModel],
+  );
+
+  const currentSig = `${displayModel}|${lang}|${posterTheme}|${normalizeDisplayHandle(handleInput) ?? ''}`;
 
   // In Link tab, always preview the exact 16:9 OG card uploaded for X/Telegram/Discord
   const previewFormat: 'card' | 'og' = activeTab === 'link' ? 'og' : format;
@@ -208,7 +227,6 @@ export function ShareModal({
     a.href = previewUrl;
     a.download = filename;
     a.click();
-    onToast(`PNG saved: ${filename}`);
   };
 
   const handleCopyPng = async () => {
@@ -217,7 +235,7 @@ export function ShareModal({
       const blob = await canvasToBlob(canvasRef);
       if (navigator.clipboard && 'ClipboardItem' in window) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        onToast('PNG copied to clipboard!');
+        pngCopy.triggerCopied();
       } else {
         handleDownload();
       }
@@ -232,13 +250,23 @@ export function ShareModal({
     } catch {
       // ignore restricted clipboard errors
     }
-    onToast(t.copiedCmd);
+    cliCopy.triggerCopied();
   };
 
-  const handlePublish = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (publishing || isDemo) return;
+  const handleCopyLink = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard?.writeText(shareUrl);
+    } catch {
+      // ignore restricted clipboard errors
+    }
+    linkCopy.triggerCopied();
+  };
+
+  const publishCurrentCard = async (): Promise<string | null> => {
+    if (isDemo) return null;
     setPublishing(true);
+    setInlineStatus(null);
     try {
       const cleanedHandle = normalizeDisplayHandle(handleInput);
       const reportToPublish: WrappedReport = {
@@ -271,6 +299,7 @@ export function ShareModal({
       });
 
       setShareUrl(res.url);
+      setPublishedSig(currentSig);
       if (res.editToken) {
         const nextSaved: SavedShareState = {
           id: res.id,
@@ -282,30 +311,82 @@ export function ShareModal({
         setSavedShare(nextSaved);
         await saveShareState(report.year, nextSaved, isLocalMode);
       }
-      onToast(res.updated ? t.shareLinkUpdated : t.shareLinkReady);
+      setInlineStatus({
+        text: res.updated ? t.shareLinkUpdated : t.shareLinkReady,
+        tone: 'info',
+      });
+      return res.url;
     } catch (err) {
       if (err instanceof ShareRateLimitError) {
-        onToast(t.shareRateLimited);
+        setInlineStatus({ text: t.shareRateLimited, tone: 'error' });
       } else {
-        onToast('Share API not connected yet — PNG download & copy work 100% offline!');
+        setInlineStatus({
+          text: 'Share API unavailable — PNG download & copy still work 100% offline.',
+          tone: 'error',
+        });
       }
+      return null;
     } finally {
       setPublishing(false);
     }
   };
 
-  const handleTweet = () => {
+  const handlePublish = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (publishing || tweeting || isDemo) return;
+    await publishCurrentCard();
+  };
+
+  const buildTweetIntentUrl = (urlToShare: string): string => {
+    const turns = cardView.longestBattle?.turns ?? 0;
     const text =
       lang === 'zh'
-        ? `我的 ${report.year} 年度 Coding AI 本命是 ${p.name}（${p.role.zh} · SYNC ${report.syncPct}%）！共并肩写码 ${report.activeDays} 天，最长拉扯 ${report.longestBattle.turns} 轮 ✨ 运行 npx -y aideck 抽你的卡 #AIDeck${report.year}`
+        ? `我的 ${report.year} 年度 Coding AI 本命是 ${p.name}（${p.role.zh} · SYNC ${cardView.shareLabel}）！共并肩写码 ${cardView.activeDays} 天，最长拉扯 ${turns} 轮 ✨ 运行 npx -y aideck 抽你的卡 #AIDeck${report.year}`
         : lang === 'jp'
-          ? `私の ${report.year}年 推し Coding AI は ${p.name}（${p.role.jp} · SYNC ${report.syncPct}%）！一緒に書いた日数 ${report.activeDays}日 ✨ npx -y aideck で自分のカードを引こう #AIDeck${report.year}`
-          : `My ${report.year} Coding AI is ${p.name} (${p.role.en} · SYNC ${report.syncPct}%)! ${report.activeDays} active days, ${report.longestBattle.turns}-turn longest battle ✨ Run npx -y aideck to pull yours #AIDeck${report.year}`;
+          ? `私の ${report.year}年 推し Coding AI は ${p.name}（${p.role.jp} · SYNC ${cardView.shareLabel}）！一緒に書いた日数 ${cardView.activeDays}日、最長 ${turns}ターン ✨ npx -y aideck で自分のカードを引こう #AIDeck${report.year}`
+          : `My ${report.year} Coding AI is ${p.name} (${p.role.en} · SYNC ${cardView.shareLabel})! ${cardView.activeDays} active days, ${turns}-turn longest battle ✨ Run npx -y aideck to pull yours #AIDeck${report.year}`;
 
     const intent = new URL('https://x.com/intent/tweet');
     intent.searchParams.set('text', text);
-    if (shareUrl && !isDemo) intent.searchParams.set('url', shareUrl);
-    window.open(intent.toString(), '_blank', 'noopener,noreferrer');
+    if (urlToShare) intent.searchParams.set('url', urlToShare);
+    return intent.toString();
+  };
+
+  const handleTweet = async () => {
+    if (publishing || tweeting || isDemo) return;
+
+    // Fast path: share link already generated and matches current model/lang/theme/handle
+    if (shareUrl && publishedSig === currentSig) {
+      window.open(buildTweetIntentUrl(shareUrl), '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    // One-click path: open placeholder window synchronously so iOS Safari does not block it after await
+    const popup = window.open('about:blank', '_blank');
+    if (popup) {
+      try {
+        popup.opener = null;
+      } catch {
+        // ignore cross-origin restrictions
+      }
+    }
+
+    setTweeting(true);
+    try {
+      const freshUrl = await publishCurrentCard();
+      if (!freshUrl) {
+        popup?.close();
+        return;
+      }
+      const intentUrl = buildTweetIntentUrl(freshUrl);
+      if (popup && !popup.closed) {
+        popup.location.replace(intentUrl);
+      } else {
+        window.location.assign(intentUrl);
+      }
+    } finally {
+      setTweeting(false);
+    }
   };
 
   const themeSwitcher = (
@@ -331,6 +412,8 @@ export function ShareModal({
       </div>
     </div>
   );
+
+  const busy = publishing || tweeting;
 
   return (
     <dialog
@@ -439,11 +522,19 @@ export function ShareModal({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
               <button className="cel-btn cel-btn--sky" type="button" onClick={handleDownload}>
-                <Download size={15} />
+                <Download size={15} aria-hidden="true" />
                 {t.shareSavePng}
               </button>
-              <button className="cel-btn" type="button" onClick={handleCopyPng}>
-                <Copy size={15} />
+              <button
+                className={`cel-btn ${pngCopy.copied ? 'is-copied' : ''}`}
+                type="button"
+                onClick={handleCopyPng}
+              >
+                {pngCopy.copied ? (
+                  <Check size={15} aria-hidden="true" />
+                ) : (
+                  <Copy size={15} aria-hidden="true" />
+                )}
                 {t.shareCopyPng}
               </button>
             </div>
@@ -466,10 +557,14 @@ export function ShareModal({
                   </code>
                   <button
                     type="button"
-                    className="cel-btn cel-btn--sky cel-btn--sm"
+                    className={`cel-btn cel-btn--sky cel-btn--sm ${cliCopy.copied ? 'is-copied' : ''}`}
                     onClick={handleCopyCli}
                   >
-                    <Copy size={13} aria-hidden="true" />
+                    {cliCopy.copied ? (
+                      <Check size={13} aria-hidden="true" />
+                    ) : (
+                      <Copy size={13} aria-hidden="true" />
+                    )}
                     {t.copyCmd}
                   </button>
                 </div>
@@ -537,31 +632,59 @@ export function ShareModal({
                         className="share-url-input"
                       />
                       <button
-                        className="cel-btn cel-btn--sm"
+                        className={`cel-btn cel-btn--sm ${linkCopy.copied ? 'is-copied' : ''}`}
                         type="button"
-                        onClick={async () => {
-                          await navigator.clipboard?.writeText(shareUrl);
-                          onToast(shareUrl);
-                        }}
+                        onClick={handleCopyLink}
                       >
-                        <Check size={14} />
+                        {linkCopy.copied ? (
+                          <Check size={14} aria-hidden="true" />
+                        ) : (
+                          <Copy size={14} aria-hidden="true" />
+                        )}
                         {t.shareCopyLink}
                       </button>
                     </div>
                   )}
 
-                  <button className="cel-btn cel-btn--sky" type="submit" disabled={publishing}>
-                    {savedShare ? (
+                  {inlineStatus && (
+                    <div
+                      className={`share-status-note ${inlineStatus.tone === 'error' ? 'is-error' : ''}`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {inlineStatus.text}
+                    </div>
+                  )}
+
+                  <button className="cel-btn cel-btn--sky" type="submit" disabled={busy}>
+                    {publishing && !tweeting ? (
+                      <Loader2 size={15} className="icon-spin" aria-hidden="true" />
+                    ) : savedShare ? (
                       <RefreshCw size={15} aria-hidden="true" />
                     ) : (
                       <Link2 size={15} aria-hidden="true" />
                     )}
-                    {publishing ? '...' : savedShare ? t.shareUpdateLink : t.shareCreateLink}
+                    {publishing && !tweeting
+                      ? savedShare
+                        ? t.shareUpdating
+                        : t.shareCreating
+                      : savedShare
+                        ? t.shareUpdateLink
+                        : t.shareCreateLink}
                   </button>
 
-                  <button className="cel-btn cel-btn--ink" type="button" onClick={handleTweet}>
-                    <Share2 size={15} />
-                    {t.shareOpenX}
+                  <button
+                    className="cel-btn cel-btn--ink"
+                    type="button"
+                    disabled={busy}
+                    onClick={handleTweet}
+                  >
+                    {tweeting ? (
+                      <Loader2 size={15} className="icon-spin" aria-hidden="true" />
+                    ) : (
+                      <Share2 size={15} aria-hidden="true" />
+                    )}
+                    {tweeting ? t.shareOpeningX : t.shareOpenX}
                   </button>
                 </form>
               </>

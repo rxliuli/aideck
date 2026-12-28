@@ -63,6 +63,9 @@ export interface CopyDict {
   shareHandleHint: string;
   shareCreateLink: string;
   shareUpdateLink: string;
+  shareCreating: string;
+  shareUpdating: string;
+  shareOpeningX: string;
   shareLinkReady: string;
   shareLinkUpdated: string;
   shareRateLimited: string;
@@ -163,11 +166,14 @@ export const COPY: Record<Lang, CopyDict> = {
     shareHandleHint: '仅显示在海报与分享页标题上，不扫描也不绑定 GitHub。',
     shareCreateLink: '生成专属分享短链',
     shareUpdateLink: '更新分享短链（覆写原链接）',
+    shareCreating: '正在生成短链...',
+    shareUpdating: '正在更新短链...',
+    shareOpeningX: '正在准备链接并跳转 X...',
     shareLinkReady: '分享短链已就绪',
     shareLinkUpdated: '已原地更新原分享短链',
     shareRateLimited: '分享过于频繁，请 1 分钟后再试',
     shareCopyLink: '复制短链',
-    shareOpenX: '带卡片链接打开 X 发推',
+    shareOpenX: '一键分享到 X',
     shareSavePng: '下载高清 PNG',
     shareCopyPng: '复制图片发推',
     ratioCardTitle: '★ 3:4 SSR 角色卡',
@@ -261,11 +267,14 @@ export const COPY: Record<Lang, CopyDict> = {
     shareHandleHint: 'Shown on your poster and share title only. Never scraped from GitHub.',
     shareCreateLink: 'Create Share Link',
     shareUpdateLink: 'Update Share Link (Overwrite)',
+    shareCreating: 'Creating link...',
+    shareUpdating: 'Updating link...',
+    shareOpeningX: 'Preparing link for X...',
     shareLinkReady: 'Share Link Ready',
     shareLinkUpdated: 'Share link updated in place',
     shareRateLimited: 'Too many requests — please wait a minute and try again',
     shareCopyLink: 'Copy Link',
-    shareOpenX: 'Post on X with Link',
+    shareOpenX: 'One-Click Share to X',
     shareSavePng: 'Download HD PNG',
     shareCopyPng: 'Copy PNG to Paste',
     ratioCardTitle: '★ 3:4 SSR Card',
@@ -359,11 +368,14 @@ export const COPY: Record<Lang, CopyDict> = {
     shareHandleHint: 'ポスターとシェアページのタイトルにのみ表示されます。GitHub からは自動取得しません。',
     shareCreateLink: '専用シェアリンクを作成',
     shareUpdateLink: 'シェアリンクを更新（上書き）',
+    shareCreating: 'リンク作成中...',
+    shareUpdating: 'リンク更新中...',
+    shareOpeningX: 'X 投稿用リンクを準備中...',
     shareLinkReady: 'シェアリンク作成完了',
     shareLinkUpdated: '元のシェアリンクを上書き更新しました',
     shareRateLimited: '送信が多すぎます。1分ほど待ってから再試行してください',
     shareCopyLink: 'リンクをコピー',
-    shareOpenX: 'X でポストする',
+    shareOpenX: 'ワンクリックで X にシェア',
     shareSavePng: '高画質 PNG 保存',
     shareCopyPng: '画像をコピー',
     ratioCardTitle: '★ 3:4 SSR カード',
