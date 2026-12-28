@@ -15,8 +15,8 @@ export interface LanguageOption {
  * regardless of the currently active locale.
  */
 export const LANGUAGE_OPTIONS: readonly LanguageOption[] = [
-  { code: 'zh', shortLabel: '中', nativeLabel: '简体中文', htmlLang: 'zh-CN' },
   { code: 'en', shortLabel: 'EN', nativeLabel: 'English', htmlLang: 'en' },
+  { code: 'zh', shortLabel: '中', nativeLabel: '简体中文', htmlLang: 'zh-CN' },
   { code: 'jp', shortLabel: '日', nativeLabel: '日本語', htmlLang: 'ja' },
 ];
 
@@ -34,17 +34,22 @@ export function langToHtmlAttr(lang: Lang): string {
   return getLanguageOption(lang).htmlLang;
 }
 
+export function readExplicitStoredLang(
+  storage?: Pick<Storage, 'getItem'> | null,
+): Lang | null {
+  try {
+    const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    return parseStoredLang(store?.getItem(LANG_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
 export function readStoredLang(
   storage?: Pick<Storage, 'getItem'> | null,
   fallback: () => Lang = detectBrowserLang,
 ): Lang {
-  try {
-    const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
-    const parsed = parseStoredLang(store?.getItem(LANG_STORAGE_KEY));
-    return parsed ?? fallback();
-  } catch {
-    return fallback();
-  }
+  return readExplicitStoredLang(storage) ?? fallback();
 }
 
 export function persistLang(

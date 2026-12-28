@@ -246,6 +246,7 @@
   color: var(--ink-soft);
 }
 
+.topbar-github-btn,
 .theme-cycle-btn {
   display: inline-flex;
   align-items: center;
@@ -257,12 +258,53 @@
   inline-size: 34px;
   block-size: 34px;
   padding: 0;
+  text-decoration: none;
   box-shadow: 2px 2px 0 var(--cel-shadow-color);
   transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
 @media (hover: hover) {
+  .topbar-github-btn:hover,
   .theme-cycle-btn:hover {
+    background: var(--active-soft, var(--gemini-soft));
+    transform: translate(-1px, -1px);
+  }
+}
+
+.privacy-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.privacy-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.privacy-github-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 2px 2px 0 var(--cel-shadow-color);
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+@media (hover: hover) {
+  .privacy-github-link:hover {
     background: var(--active-soft, var(--gemini-soft));
     transform: translate(-1px, -1px);
   }
@@ -877,38 +919,6 @@
   gap: 10px;
 }
 
-.live-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 1.5px solid var(--ink);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  color: var(--ink-muted);
-  padding: 3px 10px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 800;
-  box-shadow: 2px 2px 0 var(--cel-shadow-color);
-  cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .live-toggle-btn {
-    transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
-  }
-
-  .live-toggle-btn:hover {
-    transform: translate(-1px, -1px);
-  }
-}
-
-.live-toggle-btn.is-live {
-  background: var(--gemini-soft);
-  color: var(--ink);
-}
-
 /* Holographic foil glare, prismatic sheen, and sparkle highlights (default static/off for reduced-motion) */
 .ssr-holo-foil,
 .ssr-holo-glare,
@@ -1136,6 +1146,26 @@
 .back-row > span:first-child {
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.back-row--quote {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.back-row--quote .back-row-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.back-quote-text {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--ink);
+  text-align: left;
 }
 
 /* Bottom Action Dock */
@@ -1953,6 +1983,10 @@ dialog.cel-dialog[data-dragging='true'] {
     align-items: center;
   }
 
+  .privacy-row {
+    justify-content: center;
+  }
+
   .booster-pack {
     inline-size: 224px;
     block-size: 312px;
@@ -2100,6 +2134,10 @@ dialog.cel-dialog[data-dragging='true'] {
     gap: 6px;
     flex-wrap: nowrap;
     flex-shrink: 0;
+  }
+
+  .topbar-github-btn {
+    display: none;
   }
 
   .theme-cycle-btn {

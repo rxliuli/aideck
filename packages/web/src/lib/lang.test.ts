@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { detectBrowserLang } from '@aideck/shared';
 import {
   LANG_STORAGE_KEY,
   LANGUAGE_OPTIONS,
@@ -6,12 +7,13 @@ import {
   langToHtmlAttr,
   parseStoredLang,
   persistLang,
+  readExplicitStoredLang,
   readStoredLang,
 } from './lang';
 
 describe('language preference persistence & registry', () => {
   test('exposes native labels and short codes for all supported languages', () => {
-    expect(LANGUAGE_OPTIONS.map((o) => o.code)).toEqual(['zh', 'en', 'jp']);
+    expect(LANGUAGE_OPTIONS.map((o) => o.code)).toEqual(['en', 'zh', 'jp']);
     expect(getLanguageOption('zh').nativeLabel).toBe('简体中文');
     expect(getLanguageOption('en').nativeLabel).toBe('English');
     expect(getLanguageOption('jp').nativeLabel).toBe('日本語');
@@ -60,6 +62,14 @@ describe('language preference persistence & registry', () => {
     };
 
     expect(readStoredLang(brokenStore, () => 'zh')).toBe('zh');
+    expect(readExplicitStoredLang(brokenStore)).toBeNull();
     expect(() => persistLang('jp', brokenStore)).not.toThrow();
+  });
+
+  test('detectBrowserLang honors navigator.languages order and falls back to en', () => {
+    expect(detectBrowserLang({ languages: ['zh-CN', 'en-US'], language: 'en-US' })).toBe('zh');
+    expect(detectBrowserLang({ languages: ['fr-FR', 'ja-JP'], language: 'fr-FR' })).toBe('jp');
+    expect(detectBrowserLang({ languages: ['de-DE', 'fr-FR'], language: 'de-DE' })).toBe('en');
+    expect(detectBrowserLang(null)).toBe('en');
   });
 });

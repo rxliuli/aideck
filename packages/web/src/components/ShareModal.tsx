@@ -341,10 +341,22 @@ export function ShareModal({
     const turns = cardView.longestBattle?.turns ?? 0;
     const text =
       lang === 'zh'
-        ? `我的 ${report.year} 年度 Coding AI 本命是 ${p.name}（${p.role.zh} · SYNC ${cardView.shareLabel}）！共并肩写码 ${cardView.activeDays} 天，最长拉扯 ${turns} 轮 ✨ 运行 npx -y aideck 抽你的卡 #AIDeck${report.year}`
+        ? [
+            `我的 ${report.year} Coding AI 本命是 ${p.name}（${p.role.zh} · SYNC ${cardView.shareLabel}）✨`,
+            `并肩写码 ${cardView.activeDays} 天 · 最长拉扯 ${turns} 轮`,
+            `运行 npx -y aideck 抽你的卡 #AIDeck${report.year}\n`,
+          ].join('\n')
         : lang === 'jp'
-          ? `私の ${report.year}年 推し Coding AI は ${p.name}（${p.role.jp} · SYNC ${cardView.shareLabel}）！一緒に書いた日数 ${cardView.activeDays}日、最長 ${turns}ターン ✨ npx -y aideck で自分のカードを引こう #AIDeck${report.year}`
-          : `My ${report.year} Coding AI is ${p.name} (${p.role.en} · SYNC ${cardView.shareLabel})! ${cardView.activeDays} active days, ${turns}-turn longest battle ✨ Run npx -y aideck to pull yours #AIDeck${report.year}`;
+          ? [
+              `私の ${report.year}年 推し Coding AI は ${p.name}（${p.role.jp} · SYNC ${cardView.shareLabel}）✨`,
+              `一緒に書いた日数 ${cardView.activeDays}日 · 最長 ${turns}ターン`,
+              `npx -y aideck で自分のカードを引こう #AIDeck${report.year}\n`,
+            ].join('\n')
+          : [
+              `My ${report.year} Coding AI is ${p.name} (${p.role.en} · SYNC ${cardView.shareLabel}) ✨`,
+              `${cardView.activeDays} active days · ${turns}-turn longest battle`,
+              `Run npx -y aideck to pull yours #AIDeck${report.year}\n`,
+            ].join('\n');
 
     const intent = new URL('https://x.com/intent/tweet');
     intent.searchParams.set('text', text);

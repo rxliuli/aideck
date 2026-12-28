@@ -13,6 +13,7 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   Flame,
   Layers,
   Monitor,
@@ -38,6 +39,7 @@ import {
   applyHtmlLang,
   parseStoredLang,
   persistLang,
+  readExplicitStoredLang,
   readStoredLang,
 } from './lib/lang';
 import { cycleOrderedItem, type SwipeDirection } from './lib/swipe';
@@ -53,6 +55,22 @@ import { useCopyFeedback } from './lib/useCopyFeedback';
 import { getTopModel, resolveCardView, resolveSortedCardViews } from './lib/view-model';
 
 type Screen = 'loading' | 'home' | 'ripping' | 'result' | 'visitor';
+
+const GITHUB_REPO_URL = 'https://github.com/rxliuli/aideck';
+
+function GitHubIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.69 1.24 3.35.95.1-.74.4-1.24.73-1.53-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+    </svg>
+  );
+}
 
 const SUPPORTED_AGENTS = [
   'Claude Code',
@@ -164,7 +182,7 @@ export function App() {
         setReport(target);
         setDisplayModel(getTopModel(target));
         setIsDemo(!shared);
-        if (shared?.lang) {
+        if (shared?.lang && !readExplicitStoredLang()) {
           setLang(shared.lang);
           applyHtmlLang(shared.lang);
         }
@@ -508,6 +526,16 @@ export function App() {
               <span className="topbar-roster-label">{t.rosterBtn}</span>
             </button>
           )}
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="topbar-github-btn"
+            aria-label={t.githubLabel}
+            title={t.githubLabel}
+          >
+            <GitHubIcon size={15} />
+          </a>
           <button
             type="button"
             className="theme-cycle-btn"
@@ -693,18 +721,21 @@ export function App() {
                 </div>
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  color: 'var(--ink-soft)',
-                }}
-              >
-                <ShieldCheck size={15} />
-                <span>{t.privacyNote}</span>
+              <div className="privacy-row">
+                <span className="privacy-text">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>{t.privacyNote}</span>
+                </span>
+                <a
+                  href={GITHUB_REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="privacy-github-link"
+                >
+                  <GitHubIcon size={13} />
+                  <span>{t.githubOpenSourceLink}</span>
+                  <ExternalLink size={11} aria-hidden="true" />
+                </a>
               </div>
             </div>
           </section>

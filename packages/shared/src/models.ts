@@ -143,7 +143,7 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
       jp: '深海クジラメイド娘',
     },
     quote: {
-      zh: '“先别急着改，我把根因链条推演完了再动手。”',
+      zh: '“先别急着改，把根因链条推演完再动手。”',
       en: '“Wait—I traced the full root-cause chain first.”',
       jp: '「焦らないで、根本原因を全部推論してから直そう。」',
     },

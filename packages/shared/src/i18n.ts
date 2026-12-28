@@ -11,6 +11,8 @@ export interface CopyDict {
   copiedCmd: string;
   supportedLabel: string;
   privacyNote: string;
+  githubLabel: string;
+  githubOpenSourceLink: string;
   sampleShareBtn: string;
   scanningTitle: string;
   scanningSub: string;
@@ -113,6 +115,8 @@ export const COPY: Record<Lang, CopyDict> = {
     copiedCmd: '已复制命令：npx -y aideck',
     supportedLabel: '支持自动扫描的本地 Coding Agent（macOS / Windows / Linux）：',
     privacyNote: '100% 本地只读扫描 · 不上传任何代码、路径或对话原文',
+    githubLabel: '在 GitHub 查看源码',
+    githubOpenSourceLink: 'GitHub 开源可审计',
     sampleShareBtn: '看示例卡片',
     scanningTitle: '正在拆封你的 2026 Coding AI 卡包...',
     scanningSub: '所有日志仅在本地内存聚合计数，绝不读取或外传代码正文',
@@ -214,6 +218,8 @@ export const COPY: Record<Lang, CopyDict> = {
     copiedCmd: 'Copied: npx -y aideck',
     supportedLabel: 'Supported Local Coding Agents (macOS / Windows / Linux):',
     privacyNote: '100% local read-only scan · zero prompts, code, or paths uploaded',
+    githubLabel: 'View source on GitHub',
+    githubOpenSourceLink: 'Open-source on GitHub',
     sampleShareBtn: 'View Sample Card',
     scanningTitle: 'Unpacking your 2026 Coding AI booster pack...',
     scanningSub: 'Aggregated purely in local memory—zero prompts or paths leave your disk',
@@ -315,6 +321,8 @@ export const COPY: Record<Lang, CopyDict> = {
     copiedCmd: 'コピーしました: npx -y aideck',
     supportedLabel: '対応ローカル Coding Agent (macOS / Windows / Linux):',
     privacyNote: '100% ローカル読取専用・コードや会話ログは一切送信されません',
+    githubLabel: 'GitHub でソースを見る',
+    githubOpenSourceLink: 'GitHub で公開中',
     sampleShareBtn: 'サンプルを見る',
     scanningTitle: '2026年 Coding AI パックを開封中...',
     scanningSub: 'すべてローカルで集計。コードや会話本文は一切外部へ送信されません',
@@ -406,10 +414,26 @@ export const COPY: Record<Lang, CopyDict> = {
   },
 };
 
-export function detectBrowserLang(): Lang {
-  if (typeof navigator === 'undefined') return 'zh';
-  const l = (navigator.language || '').toLowerCase();
-  if (l.startsWith('ja')) return 'jp';
-  if (l.startsWith('zh')) return 'zh';
+export function detectBrowserLang(
+  nav?: { languages?: readonly string[]; language?: string } | null,
+): Lang {
+  const source = nav ?? (typeof navigator !== 'undefined' ? navigator : null);
+  if (!source) return 'en';
+
+  const candidates: string[] = [];
+  if (Array.isArray(source.languages)) {
+    candidates.push(...source.languages);
+  }
+  if (typeof source.language === 'string' && source.language) {
+    candidates.push(source.language);
+  }
+
+  for (const entry of candidates) {
+    const l = entry.trim().toLowerCase();
+    if (!l) continue;
+    if (l.startsWith('ja')) return 'jp';
+    if (l.startsWith('zh')) return 'zh';
+    if (l.startsWith('en')) return 'en';
+  }
   return 'en';
 }

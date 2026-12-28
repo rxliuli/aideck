@@ -18,7 +18,6 @@ import {
   type MainModelFamily,
   type WrappedReport,
 } from '@aideck/shared';
-import { Pause, Play } from 'lucide-react';
 import { resolveAnimatedPortraitUrls } from '../lib/media';
 import {
   isNearViewportEdge,
@@ -45,7 +44,6 @@ interface Props {
   onSwipeSwitch?: (direction: SwipeDirection) => void;
 }
 
-type MotionOverride = 'auto' | 'live' | 'static';
 type SparkStyle = CSSProperties & Record<`--${string}`, string>;
 
 const BURST_SPARKS: SparkStyle[] = [
@@ -113,7 +111,6 @@ export function SsrCard({
   const suppressClickUntilRef = useRef<number>(0);
 
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [motionOverride, setMotionOverride] = useState<MotionOverride>('auto');
   const [readyKey, setReadyKey] = useState<string | null>(null);
   const [erroredKeys, setErroredKeys] = useState<Record<string, true>>({});
   const [erroredPosters, setErroredPosters] = useState<Record<string, true>>({});
@@ -159,7 +156,6 @@ export function SsrCard({
   useEffect(() => {
     if (prefersReducedMotion) {
       resetTilt();
-      setMotionOverride('auto');
       setActiveSwitchDir(null);
     }
   }, [prefersReducedMotion, resetTilt]);
@@ -172,9 +168,7 @@ export function SsrCard({
     };
   }, []);
 
-  const isLiveActive =
-    hasLiveCandidate &&
-    (motionOverride === 'live' || (motionOverride === 'auto' && !prefersReducedMotion));
+  const isLiveActive = hasLiveCandidate && !prefersReducedMotion;
 
   const isVideoReady = Boolean(videoKey && readyKey === videoKey);
 
@@ -277,7 +271,6 @@ export function SsrCard({
       ? animatedSources.poster
       : p.portraitPath;
 
-  const showLiveToggle = hasLiveCandidate;
   const totalBurstSeq = burstSignal + localBurstSeq;
 
   const unlockedLabel =
@@ -448,11 +441,9 @@ export function SsrCard({
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-                  <div className="back-row">
-                    <span>{t.backQuote}</span>
-                    <span style={{ fontSize: '11px', textAlign: 'right', maxInlineSize: '210px' }}>
-                      {p.quote[lang]}
-                    </span>
+                  <div className="back-row back-row--quote">
+                    <span className="back-row-label">{t.backQuote}</span>
+                    <span className="back-quote-text">{p.quote[lang]}</span>
                   </div>
                   <div className="back-row">
                     <span>{t.backDays}</span>
@@ -510,21 +501,6 @@ export function SsrCard({
             t.tapToFlip
           )}
         </span>
-        {showLiveToggle && (
-          <button
-            type="button"
-            className={`live-toggle-btn ${isLiveActive ? 'is-live' : ''}`}
-            aria-label={isLiveActive ? t.portraitToggleToStatic : t.portraitToggleToLive}
-            onClick={() => setMotionOverride(isLiveActive ? 'static' : 'live')}
-          >
-            {isLiveActive ? (
-              <Pause size={11} aria-hidden="true" />
-            ) : (
-              <Play size={11} aria-hidden="true" />
-            )}
-            <span>{isLiveActive ? t.portraitLiveBadge : t.portraitStaticBadge}</span>
-          </button>
-        )}
       </div>
     </div>
   );
