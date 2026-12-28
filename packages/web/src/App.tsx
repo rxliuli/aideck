@@ -28,7 +28,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { AmbientMotionLayer } from './components/AmbientMotionLayer';
-import { PackRipReveal } from './components/BoosterPack';
+import { PackRipReveal, type LiveScanState } from './components/BoosterPack';
 import { LanguageMenu } from './components/LanguageMenu';
 import { RosterModal } from './components/RosterModal';
 import { ShareModal } from './components/ShareModal';
@@ -76,8 +76,10 @@ export function App() {
       : false,
   );
   const [screen, setScreen] = useState<Screen>('loading');
+  const [liveScan, setLiveScan] = useState<LiveScanState | null>(null);
   const [report, setReport] = useState<WrappedReport>(DEMO_REPORT);
   const [isDemo, setIsDemo] = useState(false);
+  const [isLocalMode, setIsLocalMode] = useState(false);
   const [shareApiBase, setShareApiBase] = useState('');
   const [animatedAssetsBaseUrl, setAnimatedAssetsBaseUrl] = useState('');
   const [displayModel, setDisplayModel] = useState<MainModelFamily>(() =>
@@ -179,18 +181,29 @@ export function App() {
       const local = await fetchLocalReport();
       if (!alive) return;
       if (local) {
-        const hasRealData = local.report.totalSessions > 0;
-        const target = hasRealData ? local.report : DEMO_REPORT;
-        setReport(target);
-        setDisplayModel(getTopModel(target));
+        setIsLocalMode(true);
         setShareApiBase(local.shareApiBase);
         setAnimatedAssetsBaseUrl(local.animatedAssetsBaseUrl ?? '');
-        setIsDemo(!hasRealData);
-        setScreen('ripping');
+        if (local.status === 'scanning' || !local.report) {
+          setLiveScan({
+            totalAgents: local.totalAgents ?? 10,
+            initialCompleted: local.completedAgents ?? [],
+          });
+          setScreen('ripping');
+        } else {
+          const hasRealData = local.report.totalSessions > 0;
+          const target = hasRealData ? local.report : DEMO_REPORT;
+          setReport(target);
+          setDisplayModel(getTopModel(target));
+          setIsDemo(!hasRealData);
+          setLiveScan(null);
+          setScreen('ripping');
+        }
       } else {
         setReport(DEMO_REPORT);
         setDisplayModel(getTopModel(DEMO_REPORT));
         setIsDemo(true);
+        setLiveScan(null);
         setScreen('home');
       }
     }
@@ -353,7 +366,16 @@ export function App() {
     }, 980);
   }, []);
 
+  const handleLiveReportReady = useCallback((rawReport: WrappedReport) => {
+    const hasRealData = rawReport.totalSessions > 0;
+    const target = hasRealData ? rawReport : DEMO_REPORT;
+    setReport(target);
+    setDisplayModel(getTopModel(target));
+    setIsDemo(!hasRealData);
+  }, []);
+
   const finishUnpackToResult = useCallback(() => {
+    setLiveScan(null);
     setScreen('result');
     if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
     burstTimerRef.current = window.setTimeout(() => {
@@ -454,6 +476,7 @@ export function App() {
           className="brand"
           onClick={() => {
             setFlipped(false);
+            setLiveScan(null);
             setScreen('home');
           }}
         >
@@ -470,6 +493,7 @@ export function App() {
               className="cel-btn cel-btn--sm"
               onClick={() => {
                 setFlipped(false);
+                setLiveScan(null);
                 setScreen('ripping');
               }}
             >
@@ -616,10 +640,14 @@ export function App() {
                 className="booster-pack anim-float"
                 role="button"
                 tabIndex={0}
-                onClick={() => setScreen('ripping')}
+                onClick={() => {
+                  setLiveScan(null);
+                  setScreen('ripping');
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    setLiveScan(null);
                     setScreen('ripping');
                   }
                 }}
@@ -739,6 +767,8 @@ export function App() {
           <PackRipReveal
             report={report}
             lang={lang}
+            liveScan={liveScan}
+            onLiveReportReady={handleLiveReportReady}
             onRevealCurtain={triggerRevealCurtain}
             onFinish={finishUnpackToResult}
           />
@@ -1045,6 +1075,7 @@ export function App() {
               title={t.replayScan}
               onClick={() => {
                 setFlipped(false);
+                setLiveScan(null);
                 setScreen('ripping');
               }}
             >
@@ -1079,6 +1110,7 @@ export function App() {
         displayModel={displayModel}
         lang={lang}
         shareApiBase={shareApiBase}
+        isLocalMode={isLocalMode}
         onToast={showToast}
       />
 

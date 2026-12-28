@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 import { MAIN_MODELS, PERSONAS } from '@aideck/shared';
 import {
   DEFAULT_ANIMATED_ASSETS_BASE,

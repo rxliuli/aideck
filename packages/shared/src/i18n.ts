@@ -14,6 +14,9 @@ export interface CopyDict {
   sampleShareBtn: string;
   scanningTitle: string;
   scanningSub: string;
+  liveScanBadge: string;
+  packScanningTag: string;
+  skipWaiting: string;
   replayScan: string;
   tapToFlip: string;
   flipBtn: string;
@@ -49,8 +52,14 @@ export interface CopyDict {
   mobileDesktopTipBody: string;
   shareDialogTitle: string;
   shareDialogDesc: string;
+  shareHandleLabel: string;
+  shareHandlePlaceholder: string;
+  shareHandleHint: string;
   shareCreateLink: string;
+  shareUpdateLink: string;
   shareLinkReady: string;
+  shareLinkUpdated: string;
+  shareRateLimited: string;
   shareCopyLink: string;
   shareOpenX: string;
   shareSavePng: string;
@@ -98,6 +107,9 @@ export const COPY: Record<Lang, CopyDict> = {
     sampleShareBtn: '看示例卡片',
     scanningTitle: '正在拆封你的 2026 Coding AI 卡包...',
     scanningSub: '所有日志仅在本地内存聚合计数，绝不读取或外传代码正文',
+    liveScanBadge: '实时扫描',
+    packScanningTag: '本地只读扫描中',
+    skipWaiting: '扫描即将完成...',
     replayScan: '重播开包',
     tapToFlip: '轻点卡片翻面查看背面档案',
     flipBtn: '翻面',
@@ -133,9 +145,15 @@ export const COPY: Record<Lang, CopyDict> = {
     mobileDesktopTipBody:
       '复制上方命令回到电脑终端运行（自动扫本地 Coding Agent），生成专属短链后手机即可随时打开和保存高清海报。',
     shareDialogTitle: '保存动漫海报 / 分享到 X',
-    shareDialogDesc: '点击生成短链仅保存约 1.5 KB 脱敏统计摘要，不含任何代码或路径。',
+    shareDialogDesc: '生成短链仅保存约 1.5 KB 脱敏统计与 16:9 预览海报，不含任何代码或路径。',
+    shareHandleLabel: '展示昵称 / @handle（可选）',
+    shareHandlePlaceholder: '留空则匿名展示，例如 rxliuli',
+    shareHandleHint: '仅显示在海报与分享页标题上，不扫描也不绑定 GitHub。',
     shareCreateLink: '生成专属分享短链',
+    shareUpdateLink: '更新分享短链（覆写原链接）',
     shareLinkReady: '分享短链已就绪',
+    shareLinkUpdated: '已原地更新原分享短链',
+    shareRateLimited: '分享过于频繁，请 1 分钟后再试',
     shareCopyLink: '复制短链',
     shareOpenX: '带卡片链接打开 X 发推',
     shareSavePng: '下载高清 PNG',
@@ -181,6 +199,9 @@ export const COPY: Record<Lang, CopyDict> = {
     sampleShareBtn: 'View Sample Card',
     scanningTitle: 'Unpacking your 2026 Coding AI booster pack...',
     scanningSub: 'Aggregated purely in local memory—zero prompts or paths leave your disk',
+    liveScanBadge: 'LIVE SCAN',
+    packScanningTag: 'SCANNING LOCAL',
+    skipWaiting: 'Finishing scan...',
     replayScan: 'Replay Pack',
     tapToFlip: 'Tap card to flip for backside stats',
     flipBtn: 'Flip',
@@ -216,9 +237,15 @@ export const COPY: Record<Lang, CopyDict> = {
     mobileDesktopTipBody:
       'Copy the command above and run it on your computer terminal to scan your local coding agents, then share the link back to your phone.',
     shareDialogTitle: 'Save Anime Poster / Share on X',
-    shareDialogDesc: 'Creating a link stores only ~1.5 KB anonymized counts—zero code or paths.',
+    shareDialogDesc: 'Sharing stores only ~1.5 KB anonymized counts plus your 16:9 preview poster—zero code or paths.',
+    shareHandleLabel: 'Display Name / @handle (optional)',
+    shareHandlePlaceholder: 'Leave blank to stay anonymous, e.g. rxliuli',
+    shareHandleHint: 'Shown on your poster and share title only. Never scraped from GitHub.',
     shareCreateLink: 'Create Share Link',
+    shareUpdateLink: 'Update Share Link (Overwrite)',
     shareLinkReady: 'Share Link Ready',
+    shareLinkUpdated: 'Share link updated in place',
+    shareRateLimited: 'Too many requests — please wait a minute and try again',
     shareCopyLink: 'Copy Link',
     shareOpenX: 'Post on X with Link',
     shareSavePng: 'Download HD PNG',
@@ -264,6 +291,9 @@ export const COPY: Record<Lang, CopyDict> = {
     sampleShareBtn: 'サンプルを見る',
     scanningTitle: '2026年 Coding AI パックを開封中...',
     scanningSub: 'すべてローカルで集計。コードや会話本文は一切外部へ送信されません',
+    liveScanBadge: 'リアルタイム',
+    packScanningTag: 'ローカルスキャン中',
+    skipWaiting: 'スキャン完了待ち...',
     replayScan: '開封を再生',
     tapToFlip: 'カードをタップして裏面データを見る',
     flipBtn: '裏面へ',
@@ -299,9 +329,15 @@ export const COPY: Record<Lang, CopyDict> = {
     mobileDesktopTipBody:
       '上のコマンドをコピーして PC のターミナルで実行すると、あなたのローカル Coding Agent を集計して専用シェアリンクを作成できます。',
     shareDialogTitle: 'ポスター保存 / X でシェア',
-    shareDialogDesc: 'リンク作成時は約1.5KBの匿名統計のみ保存。コードやパスは含まれません。',
+    shareDialogDesc: 'リンク作成時は約1.5KBの匿名統計と16:9プレビュー画像のみ保存。コードやパスは含まれません。',
+    shareHandleLabel: '表示名 / @handle（任意）',
+    shareHandlePlaceholder: '空欄なら匿名表示（例: rxliuli）',
+    shareHandleHint: 'ポスターとシェアページのタイトルにのみ表示されます。GitHub からは自動取得しません。',
     shareCreateLink: '専用シェアリンクを作成',
+    shareUpdateLink: 'シェアリンクを更新（上書き）',
     shareLinkReady: 'シェアリンク作成完了',
+    shareLinkUpdated: '元のシェアリンクを上書き更新しました',
+    shareRateLimited: '送信が多すぎます。1分ほど待ってから再試行してください',
     shareCopyLink: 'リンクをコピー',
     shareOpenX: 'X でポストする',
     shareSavePng: '高画質 PNG 保存',

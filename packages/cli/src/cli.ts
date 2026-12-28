@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { AGENT_LABELS, PERSONAS } from '@aideck/shared';
-import { runLocalScan } from './scanners/index.js';
-import { startLocalPreviewServer } from './server.js';
+import { ALL_SCANNERS, runLocalScan } from './scanners/index.js';
+import { createScanCoordinator, startLocalPreviewServer } from './server.js';
 
 interface CliArgs {
   year: number;
@@ -72,16 +72,44 @@ Options:
     return;
   }
 
-  if (!args.json) {
-    console.log(`\n✦ AI DECK ${args.year} — Scanning local Coding Agents (100% offline, read-only)...`);
-  }
-
-  const { report, elapsedMs } = await runLocalScan({ year: args.year });
-
   if (args.json) {
+    const { report } = await runLocalScan({ year: args.year });
     console.log(JSON.stringify(report, null, 2));
     return;
   }
+
+  console.log(`\n✦ AI DECK ${args.year} — Scanning local Coding Agents (100% offline, read-only)...`);
+
+  const coordinator = createScanCoordinator(ALL_SCANNERS.length);
+  const srv = await startLocalPreviewServer({
+    scan: coordinator,
+    port: args.port,
+    shareEndpoint: args.shareUrl,
+  });
+
+  const shutdown = async () => {
+    await srv.close();
+    process.exit(0);
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  console.log(`\n  → Unpack your card at: ${srv.url}`);
+  if (!args.noOpen) {
+    openBrowser(srv.url);
+  }
+
+  const { report, elapsedMs } = await runLocalScan({
+    year: args.year,
+    onAgentProgress: (progress) => {
+      coordinator.emitProgress(progress);
+    },
+  }).catch((err) => {
+    coordinator.fail(err);
+    throw err;
+  });
+
+  coordinator.complete({ report, elapsedMs });
 
   const persona = PERSONAS[report.primaryModel];
   console.log(`\n  Scanned in ${elapsedMs}ms · ${report.totalSessions} sessions · ${report.activeDays} active days`);
@@ -93,26 +121,7 @@ Options:
   } else {
     console.log(`  ! No ${args.year} local Coding Agent sessions detected — opening preview mode.`);
   }
-
-  const srv = await startLocalPreviewServer({
-    report,
-    port: args.port,
-    shareEndpoint: args.shareUrl,
-  });
-
-  console.log(`\n  → Unpack your card at: ${srv.url}`);
   console.log(`  Press Ctrl+C to stop the local server.\n`);
-
-  if (!args.noOpen) {
-    openBrowser(srv.url);
-  }
-
-  const shutdown = async () => {
-    await srv.close();
-    process.exit(0);
-  };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
 }
 
 main().catch((err) => {

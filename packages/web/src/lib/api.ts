@@ -1,8 +1,21 @@
-import type { WrappedReport } from '@aideck/shared';
+import type { AgentId, WrappedReport } from '@aideck/shared';
+
+export interface ScanProgressItem {
+  agent: AgentId;
+  name: string;
+  detected: boolean;
+  sessions: number;
+  filesScanned: number;
+  completed: number;
+  total: number;
+}
 
 export interface LocalBootstrap {
   mode: 'local';
-  report: WrappedReport;
+  status?: 'scanning' | 'ready';
+  report?: WrappedReport;
+  totalAgents?: number;
+  completedAgents?: ScanProgressItem[];
   shareApiBase: string;
   animatedAssetsBaseUrl?: string;
 }
@@ -120,11 +133,87 @@ export async function fetchLocalReport(): Promise<LocalBootstrap | null> {
     const res = await fetch('/api/report', { cache: 'no-store' });
     if (!res.ok) return null;
     const data = (await res.json()) as LocalBootstrap;
-    if (data && data.mode === 'local' && data.report) return data;
+    if (
+      data &&
+      data.mode === 'local' &&
+      (data.status === 'scanning' || Boolean(data.report))
+    ) {
+      return data;
+    }
     return null;
   } catch {
     return null;
   }
+}
+
+export interface LocalScanStreamHandlers {
+  onAgent?: (item: ScanProgressItem) => void;
+  onDone: (payload: { report: WrappedReport; elapsedMs: number }) => void;
+  onError?: () => void;
+}
+
+export function subscribeLocalScanStream(
+  handlers: LocalScanStreamHandlers,
+): () => void {
+  if (typeof EventSource === 'undefined') {
+    handlers.onError?.();
+    return () => {};
+  }
+
+  let closed = false;
+  const es = new EventSource('/api/scan-stream');
+
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    es.close();
+  };
+
+  es.addEventListener('agent', (evt) => {
+    if (closed) return;
+    try {
+      const data = JSON.parse((evt as MessageEvent).data) as ScanProgressItem;
+      handlers.onAgent?.(data);
+    } catch {
+      // ignore malformed event payload
+    }
+  });
+
+  es.addEventListener('done', (evt) => {
+    if (closed) return;
+    try {
+      const data = JSON.parse((evt as MessageEvent).data) as {
+        report?: WrappedReport;
+        elapsedMs?: number;
+      };
+      cleanup();
+      if (data?.report) {
+        handlers.onDone({
+          report: data.report,
+          elapsedMs: data.elapsedMs ?? 0,
+        });
+      } else {
+        handlers.onError?.();
+      }
+    } catch {
+      cleanup();
+      handlers.onError?.();
+    }
+  });
+
+  es.addEventListener('scan-error', () => {
+    if (closed) return;
+    cleanup();
+    handlers.onError?.();
+  });
+
+  es.addEventListener('error', () => {
+    if (closed) return;
+    cleanup();
+    handlers.onError?.();
+  });
+
+  return cleanup;
 }
 
 export async function fetchSharedReport(id: string): Promise<WrappedReport | null> {
@@ -137,24 +226,188 @@ export async function fetchSharedReport(id: string): Promise<WrappedReport | nul
   }
 }
 
-export async function publishSharedReport(
+export interface SavedShareState {
+  id: string;
+  editToken: string;
+  url: string;
+  handle?: string;
+  updatedAt: number;
+}
+
+const SHARE_STATE_STORAGE_KEY = 'aideck-share-state-v1';
+
+function readLocalStorageShareMap(): Record<string, SavedShareState> {
+  try {
+    const raw = window.localStorage.getItem(SHARE_STATE_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, SavedShareState>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalStorageShareMap(map: Record<string, SavedShareState>): void {
+  try {
+    window.localStorage.setItem(SHARE_STATE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore private browsing / quota errors
+  }
+}
+
+export async function loadSavedShareState(
+  year: number,
+  isLocalMode: boolean,
+): Promise<SavedShareState | null> {
+  if (isLocalMode) {
+    try {
+      const res = await fetch(`/api/share-state?year=${encodeURIComponent(String(year))}`, {
+        cache: 'no-store',
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { state?: SavedShareState | null };
+        if (data?.state?.id && data.state.editToken) {
+          return data.state;
+        }
+        return null;
+      }
+    } catch {
+      // fall through to localStorage fallback
+    }
+  }
+  const map = readLocalStorageShareMap();
+  const entry = map[String(year)];
+  return entry?.id && entry.editToken ? entry : null;
+}
+
+export async function saveShareState(
+  year: number,
+  state: SavedShareState,
+  isLocalMode: boolean,
+): Promise<void> {
+  const map = readLocalStorageShareMap();
+  map[String(year)] = state;
+  writeLocalStorageShareMap(map);
+
+  if (isLocalMode) {
+    try {
+      await fetch('/api/share-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ year, state }),
+      });
+    } catch {
+      // ignore local persistence failure; localStorage still has a copy
+    }
+  }
+}
+
+export class ShareRateLimitError extends Error {
+  constructor(message = 'Rate limited') {
+    super(message);
+    this.name = 'ShareRateLimitError';
+  }
+}
+
+export interface PublishShareOptions {
+  report: WrappedReport;
+  shareApiBase: string;
+  ogImage?: { blob: Blob; filename: string };
+  existing?: { id: string; editToken: string } | null;
+}
+
+export interface PublishShareResult {
+  id: string;
+  url: string;
+  editToken: string;
+  updatedAt: number;
+  updated: boolean;
+  ogImageUrl?: string;
+}
+
+function buildShareFormData(
   report: WrappedReport,
-  shareApiBase: string,
-): Promise<{ id: string; url: string }> {
+  ogImage?: { blob: Blob; filename: string },
+): FormData {
+  const fd = new FormData();
+  fd.set('report', JSON.stringify(report));
+  if (ogImage) {
+    fd.set('ogImage', ogImage.blob, ogImage.filename);
+  }
+  return fd;
+}
+
+export async function publishSharedReport(
+  opts: PublishShareOptions,
+): Promise<PublishShareResult> {
+  const { report, shareApiBase, ogImage, existing } = opts;
   const base = shareApiBase.replace(/\/+$/, '');
-  const endpoint = base ? `${base}/api/share` : '/api/share';
-  const res = await fetch(endpoint, {
+  const origin = base || window.location.origin;
+
+  // Attempt in-place overwrite when an existing share ID + editToken is cached
+  if (existing?.id && existing.editToken) {
+    const putUrl = base
+      ? `${base}/api/share/${encodeURIComponent(existing.id)}`
+      : `/api/share/${encodeURIComponent(existing.id)}`;
+    const putRes = await fetch(putUrl, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${existing.editToken}`,
+      },
+      body: buildShareFormData(report, ogImage),
+    });
+
+    if (putRes.status === 429) {
+      throw new ShareRateLimitError();
+    }
+
+    if (putRes.ok) {
+      const data = (await putRes.json()) as {
+        id: string;
+        url?: string;
+        updatedAt?: number;
+        ogImageUrl?: string;
+      };
+      return {
+        id: data.id || existing.id,
+        url: data.url || `${origin}/s/${existing.id}`,
+        editToken: existing.editToken,
+        updatedAt: data.updatedAt ?? Date.now(),
+        updated: true,
+        ogImageUrl: data.ogImageUrl,
+      };
+    }
+
+    // Only fall back to creating a fresh share if the remote record expired (404) or token was invalidated (403)
+    if (putRes.status !== 404 && putRes.status !== 403) {
+      throw new Error(`Share endpoint returned HTTP ${putRes.status}`);
+    }
+  }
+
+  const postUrl = base ? `${base}/api/share` : '/api/share';
+  const res = await fetch(postUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(report),
+    body: buildShareFormData(report, ogImage),
   });
+  if (res.status === 429) {
+    throw new ShareRateLimitError();
+  }
   if (!res.ok) {
     throw new Error(`Share endpoint returned HTTP ${res.status}`);
   }
-  const data = (await res.json()) as { id: string; url?: string };
-  const origin = base || window.location.origin;
+  const data = (await res.json()) as {
+    id: string;
+    url?: string;
+    editToken?: string;
+    updatedAt?: number;
+    ogImageUrl?: string;
+  };
   return {
     id: data.id,
     url: data.url || `${origin}/s/${data.id}`,
+    editToken: data.editToken ?? '',
+    updatedAt: data.updatedAt ?? Date.now(),
+    updated: false,
+    ogImageUrl: data.ogImageUrl,
   };
 }

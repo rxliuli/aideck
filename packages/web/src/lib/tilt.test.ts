@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 import { computeCardTilt, NEUTRAL_TILT } from './tilt';
 
 describe('computeCardTilt', () => {

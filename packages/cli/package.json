@@ -1,6 +1,6 @@
 {
   "name": "aideck",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local Coding Agent year-in-review scanner that unpacks a cel-shaded anime SSR card.",
   "type": "module",
   "bin": {
@@ -31,11 +31,12 @@
     "directory": "packages/cli"
   },
   "scripts": {
-    "build": "bun build src/cli.ts --target=node --format=esm --outfile=dist/cli.js --banner='#!/usr/bin/env node' && rm -rf dist/web && cp -R ../web/dist dist/web && rm -rf dist/web/assets/live && cp ../../README.md ./README.md",
+    "build": "tsdown && rm -rf dist/web && cp -R ../web/dist dist/web && rm -rf dist/web/assets/live && cp ../../README.md ./README.md",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@aideck/shared": "workspace:*",
-    "@types/node": "^22.15.0"
+    "@types/node": "^22.15.0",
+    "tsdown": "^0.23.13"
   }
 }

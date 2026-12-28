@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   COPY,
   PERSONAS,
@@ -6,9 +6,20 @@ import {
   type MainModelFamily,
   type WrappedReport,
 } from '@aideck/shared';
-import { Check, Copy, Download, Link2, Moon, Share2, Sun, X } from 'lucide-react';
-import { publishSharedReport } from '../lib/api';
-import { canvasToBlob, renderPosterCanvas, type PosterTheme } from '../lib/poster';
+import { Check, Copy, Download, Link2, Moon, RefreshCw, Share2, Sun, X } from 'lucide-react';
+import {
+  ShareRateLimitError,
+  loadSavedShareState,
+  publishSharedReport,
+  saveShareState,
+  type SavedShareState,
+} from '../lib/api';
+import {
+  canvasToBlob,
+  canvasToOgBlob,
+  renderPosterCanvas,
+  type PosterTheme,
+} from '../lib/poster';
 import { useBottomSheet } from '../lib/useBottomSheet';
 
 interface Props {
@@ -18,7 +29,17 @@ interface Props {
   displayModel: MainModelFamily;
   lang: Lang;
   shareApiBase: string;
+  isLocalMode: boolean;
   onToast: (msg: string) => void;
+}
+
+function normalizeDisplayHandle(raw: string): string | undefined {
+  const cleaned = raw
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 32);
+  return cleaned || undefined;
 }
 
 export function ShareModal({
@@ -28,18 +49,24 @@ export function ShareModal({
   displayModel,
   lang,
   shareApiBase,
+  isLocalMode,
   onToast,
 }: Props) {
   const dlgRef = useRef<HTMLDialogElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const handleInputId = useId();
+  const handleHintId = useId();
   const t = COPY[lang];
   const p = PERSONAS[displayModel];
 
   const [format, setFormat] = useState<'card' | 'og'>('card');
   const [posterTheme, setPosterTheme] = useState<PosterTheme>('light');
+  const [handleInput, setHandleInput] = useState('');
+  const [previewHandle, setPreviewHandle] = useState('');
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [canvasRef, setCanvasRef] = useState<HTMLCanvasElement | null>(null);
+  const [savedShare, setSavedShare] = useState<SavedShareState | null>(null);
   const [shareUrl, setShareUrl] = useState<string>('');
   const [publishing, setPublishing] = useState(false);
 
@@ -51,10 +78,56 @@ export function ShareModal({
     bodyRef,
   });
 
+  // Load any previously saved share ID + editToken for this year so repeated shares overwrite in place
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    renderPosterCanvas({ report, displayModel, lang, format, theme: posterTheme })
+    loadSavedShareState(report.year, isLocalMode)
+      .then((saved) => {
+        if (!alive) return;
+        setSavedShare(saved);
+        if (saved?.url) {
+          setShareUrl(saved.url);
+        }
+        if (saved?.handle) {
+          setHandleInput((cur) => (cur ? cur : saved.handle ?? ''));
+          setPreviewHandle((cur) => (cur ? cur : saved.handle ?? ''));
+        }
+      })
+      .catch(() => {
+        // ignore storage errors
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, report.year, isLocalMode]);
+
+  // Debounce optional handle input into canvas preview so typing stays smooth
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setPreviewHandle(handleInput);
+    }, 180);
+    return () => window.clearTimeout(id);
+  }, [handleInput]);
+
+  const effectiveReport = useMemo<WrappedReport>(() => {
+    const cleaned = normalizeDisplayHandle(previewHandle);
+    return {
+      ...report,
+      handle: cleaned,
+    };
+  }, [report, previewHandle]);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    renderPosterCanvas({
+      report: effectiveReport,
+      displayModel,
+      lang,
+      format,
+      theme: posterTheme,
+    })
       .then((canvas) => {
         if (!alive) return;
         setCanvasRef(canvas);
@@ -66,7 +139,7 @@ export function ShareModal({
     return () => {
       alive = false;
     };
-  }, [open, report, displayModel, lang, format, posterTheme]);
+  }, [open, effectiveReport, displayModel, lang, format, posterTheme]);
 
   const handleDownload = () => {
     if (!previewUrl) return;
@@ -94,17 +167,59 @@ export function ShareModal({
     }
   };
 
-  const handlePublish = async () => {
+  const handlePublish = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (publishing) return;
     setPublishing(true);
     try {
-      const res = await publishSharedReport(
-        { ...report, primaryModel: displayModel },
+      const cleanedHandle = normalizeDisplayHandle(handleInput);
+      const reportToPublish: WrappedReport = {
+        ...report,
+        primaryModel: displayModel,
+        handle: cleanedHandle,
+      };
+
+      // Always render a fresh 1200x630 OG composite image reflecting current character, theme, lang, and handle
+      let ogImage: { blob: Blob; filename: string } | undefined;
+      try {
+        const ogCanvas = await renderPosterCanvas({
+          report: reportToPublish,
+          displayModel,
+          lang,
+          format: 'og',
+          theme: posterTheme,
+        });
+        ogImage = await canvasToOgBlob(ogCanvas);
+      } catch {
+        ogImage = undefined;
+      }
+
+      const res = await publishSharedReport({
+        report: reportToPublish,
         shareApiBase,
-      );
+        ogImage,
+        existing: savedShare ? { id: savedShare.id, editToken: savedShare.editToken } : null,
+      });
+
       setShareUrl(res.url);
-      onToast(t.shareLinkReady);
-    } catch {
-      onToast('Share API not connected yet — PNG download & copy work 100% offline!');
+      if (res.editToken) {
+        const nextSaved: SavedShareState = {
+          id: res.id,
+          editToken: res.editToken,
+          url: res.url,
+          handle: cleanedHandle,
+          updatedAt: res.updatedAt,
+        };
+        setSavedShare(nextSaved);
+        await saveShareState(report.year, nextSaved, isLocalMode);
+      }
+      onToast(res.updated ? t.shareLinkUpdated : t.shareLinkReady);
+    } catch (err) {
+      if (err instanceof ShareRateLimitError) {
+        onToast(t.shareRateLimited);
+      } else {
+        onToast('Share API not connected yet — PNG download & copy work 100% offline!');
+      }
     } finally {
       setPublishing(false);
     }
@@ -221,20 +336,35 @@ export function ShareModal({
           </button>
         </div>
 
-        <div
-          style={{
-            borderTop: '2px dashed var(--divider-color)',
-            paddingTop: '12px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '9px',
-          }}
-        >
-          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink-muted)' }}>
-            {t.shareDialogDesc}
-          </span>
+        <form className="share-form" onSubmit={handlePublish} aria-labelledby="share-dialog-title">
+          <div className="share-field">
+            <label htmlFor={handleInputId} className="share-field-label">
+              {t.shareHandleLabel}
+            </label>
+            <input
+              id={handleInputId}
+              name="handle"
+              type="text"
+              maxLength={32}
+              autoComplete="nickname"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
+              aria-describedby={handleHintId}
+              className="share-handle-input"
+              placeholder={t.shareHandlePlaceholder}
+              value={handleInput}
+              onChange={(e) => setHandleInput(e.target.value)}
+            />
+            <span id={handleHintId} className="share-field-hint">
+              {t.shareHandleHint}
+            </span>
+          </div>
 
-          {shareUrl ? (
+          <span className="share-desc">{t.shareDialogDesc}</span>
+
+          {shareUrl && (
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
                 readOnly
@@ -254,23 +384,18 @@ export function ShareModal({
                 {t.shareCopyLink}
               </button>
             </div>
-          ) : (
-            <button
-              className="cel-btn"
-              type="button"
-              disabled={publishing}
-              onClick={handlePublish}
-            >
-              <Link2 size={15} />
-              {publishing ? '...' : t.shareCreateLink}
-            </button>
           )}
+
+          <button className="cel-btn" type="submit" disabled={publishing}>
+            {savedShare ? <RefreshCw size={15} aria-hidden="true" /> : <Link2 size={15} aria-hidden="true" />}
+            {publishing ? '...' : savedShare ? t.shareUpdateLink : t.shareCreateLink}
+          </button>
 
           <button className="cel-btn cel-btn--ink" type="button" onClick={handleTweet}>
             <Share2 size={15} />
             {t.shareOpenX}
           </button>
-        </div>
+        </form>
       </div>
     </dialog>
   );

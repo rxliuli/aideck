@@ -237,6 +237,13 @@ export async function renderPosterCanvas(opts: {
     ctx.fillText(`AGENTS: ${agentsLine}`, npX + 28, npY + 246);
     ctx.fillStyle = accentText;
     ctx.fillText(`npx aideck   ·   #AIDeck${report.year}`, npX + 28, npY + 276);
+    if (report.handle) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = ink;
+      ctx.font = '800 18px "JetBrains Mono", "Noto Sans SC", sans-serif';
+      ctx.fillText(`@${report.handle}`, npX + npW - 28, npY + 276);
+      ctx.textAlign = 'left';
+    }
   } else {
     // 16:9 Wide OG Card (1200x630)
     const W = 1200;
@@ -305,6 +312,23 @@ export async function renderPosterCanvas(opts: {
     ctx.font = '800 20px Fredoka, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`★ ${report.rarity} · AI DECK ${report.year}`, rx + 130, 81);
+
+    if (report.handle) {
+      const handleLabel = `@${report.handle}`;
+      ctx.font = '800 18px "JetBrains Mono", "Noto Sans SC", sans-serif';
+      const pillW = Math.min(340, Math.ceil(ctx.measureText(handleLabel).width) + 34);
+      const pillX = rx + 630 - pillW;
+      ctx.fillStyle = isNight ? '#23203d' : '#fffdf7';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(pillX, 52, pillW, 44, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'center';
+      ctx.fillText(handleLabel, pillX + pillW / 2, 80, pillW - 24);
+    }
 
     ctx.textAlign = 'left';
     ctx.fillStyle = ink;
@@ -381,4 +405,39 @@ export async function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
       else reject(new Error('Failed to encode PNG'));
     }, 'image/png');
   });
+}
+
+function encodeCanvasBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality?: number,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error(`Failed to encode ${mimeType}`));
+      },
+      mimeType,
+      quality,
+    );
+  });
+}
+
+/**
+ * Encodes a 1200x630 OG preview poster as universally supported JPEG (<= 480 KB)
+ * for fast, crisp previews on Telegram, X, Discord, Slack, and iMessage.
+ */
+export async function canvasToOgBlob(
+  canvas: HTMLCanvasElement,
+  maxBytes = 480 * 1024,
+): Promise<{ blob: Blob; filename: string }> {
+  let blob = await encodeCanvasBlob(canvas, 'image/jpeg', 0.92);
+  if (blob.size > maxBytes) {
+    blob = await encodeCanvasBlob(canvas, 'image/jpeg', 0.82);
+  }
+  if (blob.size > maxBytes) {
+    blob = await encodeCanvasBlob(canvas, 'image/jpeg', 0.72);
+  }
+  return { blob, filename: 'og.jpg' };
 }

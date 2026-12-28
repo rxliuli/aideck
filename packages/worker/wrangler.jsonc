@@ -25,5 +25,21 @@
       "binding": "SHARES",
       "id": "0b0cf365c5e04df5838a27bbb9a7255b"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "OG_IMAGES",
+      "bucket_name": "aideck-og"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "SHARE_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
   ]
 }

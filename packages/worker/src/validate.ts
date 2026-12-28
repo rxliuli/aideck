@@ -20,15 +20,37 @@ const VALID_ARCHETYPES = new Set([
 ] as const);
 
 export const MAX_SHARE_PAYLOAD_BYTES = 16 * 1024;
+export const MAX_OG_IMAGE_BYTES = 512 * 1024;
+export const MAX_SHARE_UPLOAD_BYTES = 600 * 1024;
+
+export interface ValidatedOgImage {
+  bytes: Uint8Array;
+  contentType: 'image/png' | 'image/jpeg' | 'image/webp';
+  ext: 'png' | 'jpg' | 'webp';
+}
+
+export interface StoredShareRecord {
+  report: WrappedReport;
+  editTokenHash?: string;
+  ogKey?: string;
+  ogContentType?: string;
+  updatedAt: number;
+}
 
 function clampInt(v: unknown, min: number, max: number): number {
   const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : min;
   return Math.max(min, Math.min(max, n));
 }
 
-function sanitizeHandle(raw: unknown): string | undefined {
+export function sanitizeHandle(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
-  const cleaned = raw.trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 32);
+  const cleaned = raw
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/[^\p{L}\p{N}_.\- ]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 32);
   return cleaned || undefined;
 }
 
@@ -185,16 +207,16 @@ export function sanitizeWrappedReport(input: unknown): WrappedReport | null {
   };
 }
 
-export async function readBoundedJson(
+export async function readBoundedBytes(
   request: Request,
-  maxBytes = MAX_SHARE_PAYLOAD_BYTES,
-): Promise<unknown> {
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   const lenHeader = request.headers.get('content-length');
   if (lenHeader && Number(lenHeader) > maxBytes) {
     throw new Error('Payload too large');
   }
   const reader = request.body?.getReader();
-  if (!reader) return null;
+  if (!reader) return new Uint8Array(new ArrayBuffer(0));
 
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -210,14 +232,169 @@ export async function readBoundedJson(
       chunks.push(value);
     }
   }
-  const merged = new Uint8Array(total);
+  const merged = new Uint8Array(new ArrayBuffer(total));
   let offset = 0;
   for (const chunk of chunks) {
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  const text = new TextDecoder().decode(merged);
+  return merged;
+}
+
+export async function readBoundedJson(
+  request: Request,
+  maxBytes = MAX_SHARE_PAYLOAD_BYTES,
+): Promise<unknown> {
+  const bytes = await readBoundedBytes(request, maxBytes);
+  if (bytes.byteLength === 0) return null;
+  const text = new TextDecoder().decode(bytes);
   return JSON.parse(text);
+}
+
+/**
+ * Validates raw image bytes strictly by magic number (PNG, JPEG, or WebP) and size.
+ */
+export function validateOgImageBytes(bytes: Uint8Array): ValidatedOgImage | null {
+  if (bytes.byteLength < 12 || bytes.byteLength > MAX_OG_IMAGE_BYTES) {
+    return null;
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { bytes, contentType: 'image/png', ext: 'png' };
+  }
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { bytes, contentType: 'image/jpeg', ext: 'jpg' };
+  }
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { bytes, contentType: 'image/webp', ext: 'webp' };
+  }
+  return null;
+}
+
+export interface ParsedSharePayload {
+  report: WrappedReport;
+  ogImage?: ValidatedOgImage;
+  editTokenFromBody?: string;
+}
+
+/**
+ * Parses either multipart/form-data (report JSON + optional ogImage file)
+ * or legacy application/json (report JSON only) with strict byte ceilings.
+ */
+export async function parseShareUploadRequest(
+  request: Request,
+): Promise<ParsedSharePayload> {
+  const ct = (request.headers.get('content-type') || '').toLowerCase();
+
+  if (ct.includes('multipart/form-data')) {
+    const rawBytes = await readBoundedBytes(request, MAX_SHARE_UPLOAD_BYTES);
+    const synthetic = new Response(rawBytes, {
+      headers: { 'Content-Type': request.headers.get('content-type') || '' },
+    });
+    const form = await synthetic.formData();
+    const reportEntry = form.get('report');
+    if (typeof reportEntry !== 'string') {
+      throw new Error('Invalid WrappedReport payload');
+    }
+    if (new TextEncoder().encode(reportEntry).byteLength > MAX_SHARE_PAYLOAD_BYTES) {
+      throw new Error('Payload too large');
+    }
+    let parsedReport: unknown;
+    try {
+      parsedReport = JSON.parse(reportEntry);
+    } catch {
+      throw new Error('Invalid WrappedReport payload');
+    }
+    const clean = sanitizeWrappedReport(parsedReport);
+    if (!clean) {
+      throw new Error('Invalid WrappedReport payload');
+    }
+
+    let ogImage: ValidatedOgImage | undefined;
+    const imgEntry = form.get('ogImage');
+    if (imgEntry && typeof imgEntry !== 'string') {
+      if (imgEntry.size > MAX_OG_IMAGE_BYTES) {
+        throw new Error('Payload too large');
+      }
+      const buf = new Uint8Array(await imgEntry.arrayBuffer());
+      const validated = validateOgImageBytes(buf);
+      if (!validated) {
+        throw new Error('Invalid OG image format');
+      }
+      ogImage = validated;
+    }
+
+    const tokenEntry = form.get('editToken');
+    const editTokenFromBody =
+      typeof tokenEntry === 'string' && tokenEntry.trim().length > 0
+        ? tokenEntry.trim()
+        : undefined;
+
+    return { report: clean, ogImage, editTokenFromBody };
+  }
+
+  const raw = await readBoundedJson(request, MAX_SHARE_PAYLOAD_BYTES);
+  const clean = sanitizeWrappedReport(raw);
+  if (!clean) {
+    throw new Error('Invalid WrappedReport payload');
+  }
+  return { report: clean };
+}
+
+/**
+ * Reads either the new envelope StoredShareRecord or legacy bare WrappedReport from KV.
+ */
+export function parseStoredShare(raw: string): StoredShareRecord | null {
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.report && typeof parsed.report === 'object') {
+      const report = parsed.report as WrappedReport;
+      if (report.version !== 1) return null;
+      return {
+        report,
+        editTokenHash:
+          typeof parsed.editTokenHash === 'string' ? parsed.editTokenHash : undefined,
+        ogKey: typeof parsed.ogKey === 'string' ? parsed.ogKey : undefined,
+        ogContentType:
+          typeof parsed.ogContentType === 'string' ? parsed.ogContentType : undefined,
+        updatedAt:
+          typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt)
+            ? parsed.updatedAt
+            : Date.parse(report.generatedAt) || 0,
+      };
+    }
+    if (parsed.version === 1) {
+      const report = parsed as unknown as WrappedReport;
+      return {
+        report,
+        updatedAt: Date.parse(report.generatedAt) || 0,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 const ID_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
@@ -230,4 +407,36 @@ export function generateShareId(length = 8): string {
     out += ID_ALPHABET[b % ID_ALPHABET.length];
   }
   return out;
+}
+
+export function generateEditToken(byteLen = 24): string {
+  const bytes = new Uint8Array(byteLen);
+  crypto.getRandomValues(bytes);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export async function hashEditToken(token: string): Promise<string> {
+  const data = new TextEncoder().encode(token);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export function extractBearerToken(request: Request): string | undefined {
+  const auth = request.headers.get('Authorization');
+  if (!auth) return undefined;
+  const match = auth.match(/^Bearer\s+([A-Za-z0-9_-]{16,128})$/);
+  return match?.[1];
 }

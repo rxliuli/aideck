@@ -28,9 +28,9 @@ Model families are cleanly separated from Coding Agent clients:
 ## Workspace Development
 
 ```bash
-bun install
-bun run build
-bun test
-bun run typecheck
-bun run scan -- --no-open
+pnpm install
+pnpm run build
+pnpm test
+pnpm run typecheck
+pnpm run scan -- --no-open
 ```

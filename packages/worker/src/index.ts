@@ -1,10 +1,14 @@
-import { PERSONAS, type WrappedReport } from '@aideck/shared';
+import { PERSONAS } from '@aideck/shared';
 import { renderOgSvg } from './og.js';
 import {
+  constantTimeEqual,
+  extractBearerToken,
+  generateEditToken,
   generateShareId,
-  MAX_SHARE_PAYLOAD_BYTES,
-  readBoundedJson,
-  sanitizeWrappedReport,
+  hashEditToken,
+  parseShareUploadRequest,
+  parseStoredShare,
+  type StoredShareRecord,
 } from './validate.js';
 
 const SHARE_TTL_SECONDS = 60 * 60 * 24 * 365; // 1 year
@@ -20,8 +24,8 @@ function corsHeaders(origin: string | null): Record<string, string> {
       : '*';
   return {
     'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   };
 }
 
@@ -39,6 +43,29 @@ function jsonResponse(
   });
 }
 
+function escapeAttr(val: string): string {
+  return val
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+async function checkWriteRateLimit(
+  request: Request,
+  env: Env,
+): Promise<boolean> {
+  if (!env.SHARE_RATE_LIMITER) return true;
+  const clientIp =
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    'unknown';
+  const { success } = await env.SHARE_RATE_LIMITER.limit({
+    key: `share-write:${clientIp}`,
+  });
+  return success;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -50,16 +77,44 @@ export default {
     }
 
     try {
-      // POST /api/share — save anonymized report summary and return short ID
+      // POST /api/share — create a new anonymized share (optional composite OG image in R2)
       if (url.pathname === '/api/share' && request.method === 'POST') {
-        const raw = await readBoundedJson(request, MAX_SHARE_PAYLOAD_BYTES);
-        const clean = sanitizeWrappedReport(raw);
-        if (!clean) {
-          return jsonResponse({ error: 'Invalid WrappedReport payload' }, 400, cors);
+        const allowed = await checkWriteRateLimit(request, env);
+        if (!allowed) {
+          return jsonResponse(
+            { error: 'Too many requests. Please wait a minute and try again.' },
+            429,
+            { ...cors, 'Retry-After': '60' },
+          );
         }
 
+        const { report, ogImage } = await parseShareUploadRequest(request);
         const id = generateShareId(8);
-        await env.SHARES.put(`share:${id}`, JSON.stringify(clean), {
+        const editToken = generateEditToken();
+        const editTokenHash = await hashEditToken(editToken);
+        const updatedAt = Date.now();
+
+        let ogKey: string | undefined;
+        let ogContentType: string | undefined;
+        if (ogImage && env.OG_IMAGES) {
+          ogKey = `og/${id}.${ogImage.ext}`;
+          ogContentType = ogImage.contentType;
+          await env.OG_IMAGES.put(ogKey, ogImage.bytes, {
+            httpMetadata: {
+              contentType: ogImage.contentType,
+              cacheControl: 'public, max-age=31536000, immutable',
+            },
+          });
+        }
+
+        const record: StoredShareRecord = {
+          report,
+          editTokenHash,
+          ...(ogKey ? { ogKey, ogContentType } : {}),
+          updatedAt,
+        };
+
+        await env.SHARES.put(`share:${id}`, JSON.stringify(record), {
           expirationTtl: SHARE_TTL_SECONDS,
         });
 
@@ -67,15 +122,96 @@ export default {
           {
             id,
             url: `${url.origin}/s/${id}`,
+            editToken,
+            updatedAt,
+            ...(ogKey ? { ogImageUrl: `${url.origin}/${ogKey}?v=${updatedAt}` } : {}),
           },
           201,
           cors,
         );
       }
 
+      // PUT /api/share/:id — overwrite an existing share in place using its editToken
+      const sharePutMatch = url.pathname.match(/^\/api\/share\/([a-zA-Z0-9_-]{4,24})$/);
+      if (sharePutMatch && request.method === 'PUT') {
+        const allowed = await checkWriteRateLimit(request, env);
+        if (!allowed) {
+          return jsonResponse(
+            { error: 'Too many requests. Please wait a minute and try again.' },
+            429,
+            { ...cors, 'Retry-After': '60' },
+          );
+        }
+
+        const id = sharePutMatch[1]!;
+        const storedRaw = await env.SHARES.get(`share:${id}`);
+        if (!storedRaw) {
+          return jsonResponse({ error: 'Share not found' }, 404, cors);
+        }
+
+        const existing = parseStoredShare(storedRaw);
+        if (!existing || !existing.editTokenHash) {
+          return jsonResponse({ error: 'Share cannot be overwritten' }, 403, cors);
+        }
+
+        const { report, ogImage, editTokenFromBody } =
+          await parseShareUploadRequest(request);
+        const token = extractBearerToken(request) ?? editTokenFromBody;
+        if (!token) {
+          return jsonResponse({ error: 'Missing edit token' }, 401, cors);
+        }
+
+        const providedHash = await hashEditToken(token);
+        if (!constantTimeEqual(providedHash, existing.editTokenHash)) {
+          return jsonResponse({ error: 'Invalid edit token' }, 403, cors);
+        }
+
+        const updatedAt = Date.now();
+        let ogKey = existing.ogKey;
+        let ogContentType = existing.ogContentType;
+
+        if (ogImage && env.OG_IMAGES) {
+          const nextOgKey = `og/${id}.${ogImage.ext}`;
+          await env.OG_IMAGES.put(nextOgKey, ogImage.bytes, {
+            httpMetadata: {
+              contentType: ogImage.contentType,
+              cacheControl: 'public, max-age=31536000, immutable',
+            },
+          });
+          if (existing.ogKey && existing.ogKey !== nextOgKey) {
+            await env.OG_IMAGES.delete(existing.ogKey);
+          }
+          ogKey = nextOgKey;
+          ogContentType = ogImage.contentType;
+        }
+
+        const nextRecord: StoredShareRecord = {
+          report,
+          editTokenHash: existing.editTokenHash,
+          ...(ogKey ? { ogKey, ogContentType } : {}),
+          updatedAt,
+        };
+
+        await env.SHARES.put(`share:${id}`, JSON.stringify(nextRecord), {
+          expirationTtl: SHARE_TTL_SECONDS,
+        });
+
+        return jsonResponse(
+          {
+            id,
+            url: `${url.origin}/s/${id}`,
+            updatedAt,
+            updated: true,
+            ...(ogKey ? { ogImageUrl: `${url.origin}/${ogKey}?v=${updatedAt}` } : {}),
+          },
+          200,
+          cors,
+        );
+      }
+
       const isGetOrHead = request.method === 'GET' || request.method === 'HEAD';
 
-      // GET/HEAD /api/share/:id — return anonymized report JSON
+      // GET/HEAD /api/share/:id — return anonymized report JSON (never exposes editTokenHash)
       const shareApiMatch = url.pathname.match(/^\/api\/share\/([a-zA-Z0-9_-]{4,24})$/);
       if (shareApiMatch && isGetOrHead) {
         const id = shareApiMatch[1]!;
@@ -83,17 +219,48 @@ export default {
         if (!stored) {
           return jsonResponse({ error: 'Share not found' }, 404, cors);
         }
-        return new Response(stored, {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'public, max-age=3600',
-            ...cors,
-          },
+        const record = parseStoredShare(stored);
+        if (!record) {
+          return jsonResponse({ error: 'Share not found' }, 404, cors);
+        }
+        return jsonResponse(record.report, 200, {
+          'Cache-Control': 'public, max-age=60',
+          ...cors,
         });
       }
 
-      // GET/HEAD /og/:id.svg — dynamic OG preview card
+      // GET/HEAD /og/:id.(png|jpg|webp) — serve composite OG image from R2
+      const ogImgMatch = url.pathname.match(
+        /^\/og\/([a-zA-Z0-9_-]{4,24})\.(png|jpg|webp)$/,
+      );
+      if (ogImgMatch && isGetOrHead && env.OG_IMAGES) {
+        const [, id, ext] = ogImgMatch;
+        const key = `og/${id}.${ext}`;
+        const obj = await env.OG_IMAGES.get(key);
+        if (!obj) {
+          return new Response('Not found', { status: 404 });
+        }
+        const headers = new Headers();
+        obj.writeHttpMetadata(headers);
+        if (!headers.has('Content-Type')) {
+          headers.set(
+            'Content-Type',
+            ext === 'png'
+              ? 'image/png'
+              : ext === 'webp'
+                ? 'image/webp'
+                : 'image/jpeg',
+          );
+        }
+        headers.set('ETag', obj.httpEtag);
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        return new Response(request.method === 'HEAD' ? null : obj.body, {
+          status: 200,
+          headers,
+        });
+      }
+
+      // GET/HEAD /og/:id.svg — legacy dynamic SVG card
       const ogMatch = url.pathname.match(/^\/og\/([a-zA-Z0-9_-]{4,24})\.svg$/);
       if (ogMatch && isGetOrHead) {
         const id = ogMatch[1]!;
@@ -101,12 +268,15 @@ export default {
         if (!stored) {
           return new Response('Not found', { status: 404 });
         }
-        const report = JSON.parse(stored) as WrappedReport;
-        return new Response(renderOgSvg(report), {
+        const record = parseStoredShare(stored);
+        if (!record) {
+          return new Response('Not found', { status: 404 });
+        }
+        return new Response(renderOgSvg(record.report), {
           status: 200,
           headers: {
             'Content-Type': 'image/svg+xml; charset=utf-8',
-            'Cache-Control': 'public, max-age=86400',
+            'Cache-Control': 'public, max-age=3600',
           },
         });
       }
@@ -120,11 +290,21 @@ export default {
 
         if (!stored) return baseRes;
 
-        const report = JSON.parse(stored) as WrappedReport;
+        const record = parseStoredShare(stored);
+        if (!record) return baseRes;
+
+        const { report } = record;
         const p = PERSONAS[report.primaryModel];
-        const title = `AI DECK ${report.year} — ${p.name} (${p.role.zh} · SYNC ${report.syncPct}%)`;
+        const handlePrefix = report.handle ? `@${report.handle} · ` : '';
+        const title = `${handlePrefix}AI DECK ${report.year} — ${p.name} (${p.role.zh} · SYNC ${report.syncPct}%)`;
         const desc = `${report.activeDays} active days · ${report.totalSessions} sessions · Longest battle ${report.longestBattle.turns} turns · Run npx aideck to pull yours!`;
-        const ogImage = `${url.origin}${p.portraitPath}`;
+        const hasCompositeOg = Boolean(record.ogKey);
+        const ogImage = hasCompositeOg
+          ? `${url.origin}/${record.ogKey}?v=${record.updatedAt}`
+          : `${url.origin}${p.portraitPath}`;
+        const ogImageDims = hasCompositeOg
+          ? '<meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" />'
+          : '';
 
         return new HTMLRewriter()
           .on('title', {
@@ -145,10 +325,11 @@ export default {
           .on('head', {
             element(el) {
               el.append(
-                `<meta property="og:image" content="${ogImage}" />` +
-                  `<meta name="twitter:title" content="${title.replace(/"/g, '&quot;')}" />` +
-                  `<meta name="twitter:description" content="${desc.replace(/"/g, '&quot;')}" />` +
-                  `<meta name="twitter:image" content="${ogImage}" />`,
+                `<meta property="og:image" content="${escapeAttr(ogImage)}" />` +
+                  ogImageDims +
+                  `<meta name="twitter:title" content="${escapeAttr(title)}" />` +
+                  `<meta name="twitter:description" content="${escapeAttr(desc)}" />` +
+                  `<meta name="twitter:image" content="${escapeAttr(ogImage)}" />`,
                 { html: true },
               );
             },
@@ -159,7 +340,12 @@ export default {
       return env.ASSETS.fetch(request);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Internal server error';
-      const status = msg === 'Payload too large' ? 413 : 500;
+      const status =
+        msg === 'Payload too large'
+          ? 413
+          : msg === 'Invalid WrappedReport payload' || msg === 'Invalid OG image format'
+            ? 400
+            : 500;
       return jsonResponse({ error: msg }, status, cors);
     }
   },

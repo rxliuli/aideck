@@ -2,21 +2,20 @@
   "name": "aideck-monorepo",
   "private": true,
   "type": "module",
-  "workspaces": [
-    "packages/*"
-  ],
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "build:shared": "bun run --cwd packages/shared build",
-    "build:web": "bun run --cwd packages/web build",
-    "build:cli": "bun run --cwd packages/cli build",
-    "build": "bun run build:shared && bun run build:web && bun run build:cli",
-    "test": "bun test",
-    "typecheck": "bun run --cwd packages/shared typecheck && bun run --cwd packages/cli typecheck && bun run --cwd packages/web typecheck && bun run --cwd packages/worker typecheck",
-    "dev:web": "bun run --cwd packages/web dev",
-    "dev:worker": "bun run --cwd packages/worker dev",
+    "build:shared": "pnpm --filter @aideck/shared build",
+    "build:web": "pnpm --filter @aideck/web build",
+    "build:cli": "pnpm --filter aideck build",
+    "build": "pnpm run build:shared && pnpm run build:web && pnpm run build:cli",
+    "test": "vitest run",
+    "typecheck": "pnpm -r typecheck",
+    "dev:web": "pnpm --filter @aideck/web dev",
+    "dev:worker": "pnpm --filter @aideck/worker dev",
     "scan": "node packages/cli/dist/cli.js"
   },
   "devDependencies": {
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^4.1.10"
   }
 }
