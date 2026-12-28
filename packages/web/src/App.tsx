@@ -758,7 +758,7 @@ export function App() {
               <div className="sticker-card">
                 <h3>
                   <Flame size={14} />
-                  {t.statDays}（{persona.name}）
+                  {t.statDays}
                 </h3>
                 <div className="big">
                   {cardView.activeDays} {t.daysUnit}
