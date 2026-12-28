@@ -20,6 +20,8 @@ export interface CopyDict {
   downloadPng: string;
   shareX: string;
   rosterBtn: string;
+  rosterDialogTitle: string;
+  rosterLockedLabel: string;
   statDays: string;
   statSessionsSuffix: string;
   statNight: string;
@@ -96,6 +98,8 @@ export const COPY: Record<Lang, CopyDict> = {
     downloadPng: '保存 3:4 SSR 海报',
     shareX: '分享到 X',
     rosterBtn: '6 角色图鉴',
+    rosterDialogTitle: '模型拟人图鉴 · 6 大模型家族',
+    rosterLockedLabel: '尚未解锁 · 0 次会话',
     statDays: '年度羁绊天数',
     statSessionsSuffix: '次本地会话',
     statNight: '高频出勤时段',
@@ -171,6 +175,8 @@ export const COPY: Record<Lang, CopyDict> = {
     downloadPng: 'Save 3:4 SSR PNG',
     shareX: 'Share on X',
     rosterBtn: '6-Model Roster',
+    rosterDialogTitle: '6-Model Character Roster',
+    rosterLockedLabel: 'Locked · 0 sessions',
     statDays: 'Days Coded Together',
     statSessionsSuffix: 'local sessions',
     statNight: 'Peak Coding Hour',
@@ -246,6 +252,8 @@ export const COPY: Record<Lang, CopyDict> = {
     downloadPng: '3:4 SSR PNG 保存',
     shareX: 'X でシェア',
     rosterBtn: '6キャラ図鑑',
+    rosterDialogTitle: 'モデル擬人化図鑑 · 6大モデル',
+    rosterLockedLabel: '未解放 · 0回',
     statDays: '一緒に書いた日数',
     statSessionsSuffix: '回のローカル会話',
     statNight: '出勤ピーク時間帯',

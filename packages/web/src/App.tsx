@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AGENT_LABELS,
   COPY,
   detectBrowserLang,
-  MAIN_MODELS,
   MODEL_COLORS,
   PERSONAS,
   type Lang,
@@ -39,7 +38,7 @@ import {
   readStoredThemePreference,
   type ThemePreference,
 } from './lib/theme';
-import { resolveCardView } from './lib/view-model';
+import { getTopModel, resolveCardView, resolveSortedCardViews } from './lib/view-model';
 
 type Screen = 'loading' | 'home' | 'ripping' | 'result' | 'visitor';
 
@@ -69,11 +68,14 @@ export function App() {
   const [isDemo, setIsDemo] = useState(false);
   const [shareApiBase, setShareApiBase] = useState('');
   const [animatedAssetsBaseUrl, setAnimatedAssetsBaseUrl] = useState('');
-  const [displayModel, setDisplayModel] = useState<MainModelFamily>('gemini');
+  const [displayModel, setDisplayModel] = useState<MainModelFamily>(() =>
+    getTopModel(DEMO_REPORT),
+  );
   const [flipped, setFlipped] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
   const [toast, setToast] = useState('');
+  const modelBarRef = useRef<HTMLDivElement>(null);
 
   const t = COPY[lang];
 
@@ -129,7 +131,7 @@ export function App() {
         if (!alive) return;
         const target = shared ?? DEMO_REPORT;
         setReport(target);
-        setDisplayModel(target.primaryModel);
+        setDisplayModel(getTopModel(target));
         setIsDemo(!shared);
         setScreen('visitor');
         return;
@@ -141,14 +143,14 @@ export function App() {
         const hasRealData = local.report.totalSessions > 0;
         const target = hasRealData ? local.report : DEMO_REPORT;
         setReport(target);
-        setDisplayModel(target.primaryModel);
+        setDisplayModel(getTopModel(target));
         setShareApiBase(local.shareApiBase);
         setAnimatedAssetsBaseUrl(local.animatedAssetsBaseUrl ?? '');
         setIsDemo(!hasRealData);
         setScreen('ripping');
       } else {
         setReport(DEMO_REPORT);
-        setDisplayModel(DEMO_REPORT.primaryModel);
+        setDisplayModel(getTopModel(DEMO_REPORT));
         setIsDemo(true);
         setScreen('home');
       }
@@ -169,14 +171,85 @@ export function App() {
     showToast(t.copiedCmd);
   };
 
+  const sortedViews = useMemo(() => resolveSortedCardViews(report), [report]);
+  const unlockedViews = useMemo(
+    () => sortedViews.filter((v) => v.unlocked),
+    [sortedViews],
+  );
+  const lockedViews = useMemo(
+    () => sortedViews.filter((v) => !v.unlocked),
+    [sortedViews],
+  );
+
   const secondaryModels = useMemo(() => {
-    return report.models.filter((m) => m.family !== displayModel && m.sessions > 0).slice(0, 3);
-  }, [report.models, displayModel]);
+    return sortedViews
+      .filter((v) => v.model !== displayModel && v.unlocked)
+      .slice(0, 3);
+  }, [sortedViews, displayModel]);
 
   const cardView = useMemo(
-    () => resolveCardView(report, displayModel),
-    [report, displayModel],
+    () => sortedViews.find((v) => v.model === displayModel) ?? resolveCardView(report, displayModel),
+    [sortedViews, report, displayModel],
   );
+
+  // Roving tabindex & arrow-key fallback for the model toolbar only when native focusgroup is unsupported.
+  useEffect(() => {
+    if (screen !== 'result') return;
+    if ('focusGroup' in HTMLElement.prototype) return;
+    const bar = modelBarRef.current;
+    if (!bar) return;
+
+    const getItems = () =>
+      Array.from(bar.querySelectorAll<HTMLButtonElement>('button.model-btn'));
+
+    const items = getItems();
+    const activeIdx = Math.max(
+      0,
+      items.findIndex((b) => b.getAttribute('aria-pressed') === 'true'),
+    );
+    items.forEach((b, i) => {
+      b.tabIndex = i === activeIdx ? 0 : -1;
+    });
+
+    const onFocusIn = (e: FocusEvent) => {
+      const current = getItems();
+      const target = e.target as HTMLButtonElement | null;
+      if (target && current.includes(target)) {
+        current.forEach((b) => {
+          b.tabIndex = b === target ? 0 : -1;
+        });
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const current = getItems();
+      if (current.length === 0) return;
+      const idx = current.indexOf(document.activeElement as HTMLButtonElement);
+      if (idx < 0) return;
+
+      const rtl = getComputedStyle(bar).direction === 'rtl';
+      let nextIdx: number | null = null;
+      if (e.key === 'ArrowRight') nextIdx = (idx + (rtl ? -1 : 1) + current.length) % current.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx + (rtl ? 1 : -1) + current.length) % current.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = current.length - 1;
+
+      if (nextIdx !== null) {
+        e.preventDefault();
+        current.forEach((b, i) => {
+          b.tabIndex = i === nextIdx ? 0 : -1;
+        });
+        current[nextIdx]?.focus();
+      }
+    };
+
+    bar.addEventListener('focusin', onFocusIn);
+    bar.addEventListener('keydown', onKeyDown);
+    return () => {
+      bar.removeEventListener('focusin', onFocusIn);
+      bar.removeEventListener('keydown', onKeyDown);
+    };
+  }, [screen, sortedViews]);
 
   const persona = PERSONAS[displayModel];
 
@@ -448,24 +521,22 @@ export function App() {
                 </h3>
                 <div className="badge-row" style={{ marginBlockStart: '6px' }}>
                   {secondaryModels.length > 0 ? (
-                    secondaryModels.map((m) => (
+                    secondaryModels.map((mv) => (
                       <button
-                        key={m.family}
+                        key={mv.model}
                         type="button"
                         className="agent-badge"
                         style={{ cursor: 'pointer' }}
                         onClick={() => {
-                          if ((MAIN_MODELS as string[]).includes(m.family)) {
-                            setDisplayModel(m.family as MainModelFamily);
-                            setFlipped(false);
-                          }
+                          setDisplayModel(mv.model);
+                          setFlipped(false);
                         }}
                       >
                         <span
                           className="model-dot"
-                          style={{ background: MODEL_COLORS[m.family] }}
+                          style={{ background: MODEL_COLORS[mv.model] }}
                         />
-                        {m.family.toUpperCase()} {m.sharePct === 0 ? '<1%' : `${m.sharePct}%`}
+                        {PERSONAS[mv.model].name} {mv.shareLabel}
                       </button>
                     ))
                   ) : (
@@ -610,30 +681,71 @@ export function App() {
 
       {screen === 'result' && (
         <footer className="bottom-dock">
-          <div className="model-bar" role="group" aria-label="Model preview switcher">
-            {MAIN_MODELS.map((m) => {
-              const mv = resolveCardView(report, m);
-              return (
-                <button
-                  key={m}
-                  type="button"
-                  className="model-btn"
-                  aria-pressed={displayModel === m}
-                  style={{ opacity: mv.unlocked ? 1 : 0.52 }}
-                  onClick={() => {
-                    setDisplayModel(m);
-                    setFlipped(false);
-                  }}
-                >
-                  <span className="model-dot" style={{ background: MODEL_COLORS[m] }} />
-                  {mv.isPrimary ? '★ ' : ''}
-                  {PERSONAS[m].name}
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', opacity: 0.8 }}>
-                    {mv.unlocked ? mv.shareLabel : '🔒'}
-                  </span>
-                </button>
-              );
-            })}
+          <div
+            ref={modelBarRef}
+            className="model-bar"
+            role="toolbar"
+            aria-label="Model preview switcher"
+            {...({ focusgroup: 'toolbar wrap' } as Record<string, string>)}
+          >
+            {unlockedViews.length > 0 && (
+              <div className="model-bar-group" role="group" aria-label="Unlocked models">
+                {unlockedViews.map((mv) => (
+                  <button
+                    key={mv.model}
+                    type="button"
+                    className="model-btn"
+                    aria-pressed={displayModel === mv.model}
+                    onClick={() => {
+                      setDisplayModel(mv.model);
+                      setFlipped(false);
+                    }}
+                  >
+                    <span
+                      className="model-dot"
+                      style={{ background: MODEL_COLORS[mv.model] }}
+                    />
+                    {mv.isPrimary ? '★ ' : ''}
+                    {PERSONAS[mv.model].name}
+                    <span className="model-share">{mv.shareLabel}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {unlockedViews.length > 0 && lockedViews.length > 0 && (
+              <span
+                className="model-bar-divider"
+                role="separator"
+                aria-orientation="vertical"
+              />
+            )}
+
+            {lockedViews.length > 0 && (
+              <div className="model-bar-group" role="group" aria-label="Locked models">
+                {lockedViews.map((mv) => (
+                  <button
+                    key={mv.model}
+                    type="button"
+                    className="model-btn model-btn--locked"
+                    aria-pressed={displayModel === mv.model}
+                    onClick={() => {
+                      setDisplayModel(mv.model);
+                      setFlipped(false);
+                    }}
+                  >
+                    <span
+                      className="model-dot model-dot--locked"
+                      style={{ background: MODEL_COLORS[mv.model] }}
+                    />
+                    {PERSONAS[mv.model].name}
+                    <span className="model-share" aria-label="Locked">
+                      🔒
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="dock-actions">
@@ -690,6 +802,7 @@ export function App() {
       <RosterModal
         open={rosterOpen}
         onClose={() => setRosterOpen(false)}
+        report={report}
         lang={lang}
         activeModel={displayModel}
         onSelectModel={(m) => {
