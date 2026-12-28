@@ -1,22 +1,35 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
-  MAIN_MODELS,
+  COPY,
   PERSONAS,
   type Lang,
   type MainModelFamily,
+  type WrappedReport,
 } from '@aideck/shared';
 import { X } from 'lucide-react';
+import { resolveSortedCardViews } from '../lib/view-model';
 
 interface Props {
   open: boolean;
   onClose: () => void;
+  report: WrappedReport;
   lang: Lang;
   activeModel: MainModelFamily;
   onSelectModel: (m: MainModelFamily) => void;
 }
 
-export function RosterModal({ open, onClose, lang, activeModel, onSelectModel }: Props) {
+export function RosterModal({
+  open,
+  onClose,
+  report,
+  lang,
+  activeModel,
+  onSelectModel,
+}: Props) {
   const dlgRef = useRef<HTMLDialogElement>(null);
+  const t = COPY[lang];
+
+  const sortedViews = useMemo(() => resolveSortedCardViews(report), [report]);
 
   useEffect(() => {
     const dlg = dlgRef.current;
@@ -29,6 +42,7 @@ export function RosterModal({ open, onClose, lang, activeModel, onSelectModel }:
     <dialog
       ref={dlgRef}
       className="cel-dialog cel-dialog--wide"
+      aria-labelledby="roster-dialog-title"
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -38,46 +52,81 @@ export function RosterModal({ open, onClose, lang, activeModel, onSelectModel }:
       }}
     >
       <div className="dlg-head">
-        <strong style={{ fontSize: '15.5px' }}>
-          ★ 2026 模型拟人图鉴 · 6 大模型家族 (SSR 主角)
-        </strong>
-        <button className="cel-btn cel-btn--sm" type="button" onClick={onClose} aria-label="Close">
-          <X size={14} />
+        <h2 id="roster-dialog-title" className="dlg-title">
+          ★ {report.year} {t.rosterDialogTitle}
+        </h2>
+        <button
+          className="cel-btn cel-btn--sm"
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <X size={14} aria-hidden="true" />
         </button>
       </div>
       <div className="dlg-body">
         <div className="roster-grid">
-          {MAIN_MODELS.map((id) => {
-            const p = PERSONAS[id];
-            const selected = id === activeModel;
+          {sortedViews.map((mv) => {
+            const p = PERSONAS[mv.model];
+            const selected = mv.model === activeModel;
+            const locked = !mv.unlocked;
+            const usageMeta = locked
+              ? t.rosterLockedLabel
+              : mv.sessions > 0
+                ? `${mv.sessions.toLocaleString()} ${t.sessionsUnit}${mv.activeDays > 0 ? ` · ${mv.activeDays} ${t.daysUnit}` : ''}`
+                : `SYNC ${mv.shareLabel} · ${p.subModel}`;
+
             return (
               <button
-                key={id}
+                key={mv.model}
                 type="button"
-                className="roster-item"
-                style={{
-                  background: selected ? `var(--${id}-soft)` : 'var(--surface-raised)',
-                }}
+                className={`roster-item ${locked ? 'roster-item--locked' : ''}`}
+                aria-pressed={selected}
+                style={
+                  selected
+                    ? { background: locked ? 'var(--locked-pill-bg)' : `var(--${mv.model}-soft)` }
+                    : undefined
+                }
                 onClick={() => {
-                  onSelectModel(id);
+                  onSelectModel(mv.model);
                   onClose();
                 }}
               >
-                <img src={p.portraitPath} alt={p.name} />
-                <div style={{ paddingInline: '2px' }}>
+                <div
+                  className="roster-art"
+                  style={{
+                    background: locked ? 'var(--locked-pill-bg)' : `var(--${mv.model}-soft)`,
+                  }}
+                >
+                  <img src={p.portraitPath} alt={p.name} />
+                  <div className="roster-badges">
+                    {locked ? (
+                      <span className="roster-rank roster-rank--locked">
+                        🔒 LOCKED
+                      </span>
+                    ) : (
+                      <>
+                        <span
+                          className={`roster-rank ${mv.isPrimary ? 'roster-rank--top' : ''}`}
+                        >
+                          {mv.isPrimary ? '★ #1' : `#${mv.rank}`}
+                        </span>
+                        <span className="roster-share">{mv.shareLabel}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="roster-info">
                   <strong
+                    className="roster-name"
                     style={{
-                      fontFamily: 'var(--font-display)',
-                      fontSize: '18px',
-                      color: `var(--${id}-deep)`,
+                      color: locked ? 'var(--ink-muted)' : `var(--${mv.model}-deep)`,
                     }}
                   >
                     {p.name}
                   </strong>
-                  <div style={{ fontSize: '12px', fontWeight: 800 }}>{p.role[lang]}</div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--ink-soft)' }}>
-                    {p.subModel}
-                  </div>
+                  <div className="roster-role">{p.role[lang]}</div>
+                  <div className="roster-meta">{usageMeta}</div>
                 </div>
               </button>
             );

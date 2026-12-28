@@ -8,7 +8,7 @@ import {
   type MainModelFamily,
   type WrappedReport,
 } from '@aideck/shared';
-import { resolveCardView } from './view-model';
+import { getTopModel, resolveCardView } from './view-model';
 
 export type PosterTheme = 'light' | 'night';
 
@@ -70,7 +70,7 @@ export async function renderPosterCanvas(opts: {
 }): Promise<HTMLCanvasElement> {
   const { report, lang, format, theme = 'light' } = opts;
   const isNight = theme === 'night';
-  const modelId = opts.displayModel ?? report.primaryModel;
+  const modelId = opts.displayModel ?? getTopModel(report);
   const p = PERSONAS[modelId];
   const t = COPY[lang];
   const view = resolveCardView(report, modelId);

@@ -20,7 +20,7 @@ import {
 import { Pause, Play } from 'lucide-react';
 import { resolveAnimatedPortraitUrls } from '../lib/media';
 import { computeCardTilt, NEUTRAL_TILT, type CardTiltMetrics } from '../lib/tilt';
-import { resolveCardView } from '../lib/view-model';
+import { getTopModel, resolveCardView } from '../lib/view-model';
 
 interface Props {
   report: WrappedReport;
@@ -69,7 +69,7 @@ export function SsrCard({
   onToggleFlip,
   animatedAssetsBaseUrl,
 }: Props) {
-  const modelId = displayModel ?? report.primaryModel;
+  const modelId = displayModel ?? getTopModel(report);
   const p = PERSONAS[modelId];
   const t = COPY[lang];
   const view = resolveCardView(report, modelId);

@@ -6,6 +6,7 @@ import {
   type Lang,
   type WrappedReport,
 } from '@aideck/shared';
+import { getTopModel } from '../lib/view-model';
 
 interface RipProps {
   report: WrappedReport;
@@ -15,7 +16,8 @@ interface RipProps {
 
 export function PackRipReveal({ report, lang, onFinish }: RipProps) {
   const t = COPY[lang];
-  const persona = PERSONAS[report.primaryModel];
+  const topModel = getTopModel(report);
+  const persona = PERSONAS[topModel];
   const agents =
     report.agents.length > 0
       ? report.agents
@@ -26,7 +28,7 @@ export function PackRipReveal({ report, lang, onFinish }: RipProps) {
             sessions: 0,
             turns: 0,
             toolCalls: 0,
-            topModel: report.primaryModel,
+            topModel,
           },
         ];
 
