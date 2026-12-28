@@ -6,9 +6,9 @@ import {
   type MainModelFamily,
   type WrappedReport,
 } from '@aideck/shared';
-import { Check, Copy, Download, Link2, Share2, X } from 'lucide-react';
+import { Check, Copy, Download, Link2, Moon, Share2, Sun, X } from 'lucide-react';
 import { publishSharedReport } from '../lib/api';
-import { canvasToBlob, renderPosterCanvas } from '../lib/poster';
+import { canvasToBlob, renderPosterCanvas, type PosterTheme } from '../lib/poster';
 
 interface Props {
   open: boolean;
@@ -34,6 +34,7 @@ export function ShareModal({
   const p = PERSONAS[displayModel];
 
   const [format, setFormat] = useState<'card' | 'og'>('card');
+  const [posterTheme, setPosterTheme] = useState<PosterTheme>('light');
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [canvasRef, setCanvasRef] = useState<HTMLCanvasElement | null>(null);
   const [shareUrl, setShareUrl] = useState<string>('');
@@ -52,7 +53,7 @@ export function ShareModal({
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    renderPosterCanvas({ report, displayModel, lang, format })
+    renderPosterCanvas({ report, displayModel, lang, format, theme: posterTheme })
       .then((canvas) => {
         if (!alive) return;
         setCanvasRef(canvas);
@@ -64,15 +65,17 @@ export function ShareModal({
     return () => {
       alive = false;
     };
-  }, [open, report, displayModel, lang, format]);
+  }, [open, report, displayModel, lang, format, posterTheme]);
 
   const handleDownload = () => {
     if (!previewUrl) return;
+    const themeSuffix = posterTheme === 'night' ? '-night' : '';
+    const filename = `aideck-${report.year}-${displayModel}-${format}${themeSuffix}.png`;
     const a = document.createElement('a');
     a.href = previewUrl;
-    a.download = `aideck-${report.year}-${displayModel}-${format}.png`;
+    a.download = filename;
     a.click();
-    onToast(`PNG saved: aideck-${report.year}-${displayModel}.png`);
+    onToast(`PNG saved: ${filename}`);
   };
 
   const handleCopyPng = async () => {
@@ -148,9 +151,7 @@ export function ShareModal({
             onClick={() => setFormat('card')}
           >
             <div>{t.ratioCardTitle}</div>
-            <div style={{ fontSize: '10.5px', color: 'var(--ink-muted)', marginBlockStart: '2px' }}>
-              {t.ratioCardSub}
-            </div>
+            <div className="ratio-btn-sub">{t.ratioCardSub}</div>
           </button>
           <button
             type="button"
@@ -159,10 +160,30 @@ export function ShareModal({
             onClick={() => setFormat('og')}
           >
             <div>{t.ratioOgTitle}</div>
-            <div style={{ fontSize: '10.5px', color: 'var(--ink-muted)', marginBlockStart: '2px' }}>
-              {t.ratioOgSub}
-            </div>
+            <div className="ratio-btn-sub">{t.ratioOgSub}</div>
           </button>
+        </div>
+
+        <div className="poster-theme-bar">
+          <span className="poster-theme-label">{t.posterThemeLabel}</span>
+          <div className="poster-theme-switch" role="group" aria-label={t.posterThemeLabel}>
+            <button
+              type="button"
+              aria-pressed={posterTheme === 'light'}
+              onClick={() => setPosterTheme('light')}
+            >
+              <Sun size={12} aria-hidden="true" />
+              {t.posterThemeLight}
+            </button>
+            <button
+              type="button"
+              aria-pressed={posterTheme === 'night'}
+              onClick={() => setPosterTheme('night')}
+            >
+              <Moon size={12} aria-hidden="true" />
+              {t.posterThemeNight}
+            </button>
+          </div>
         </div>
 
         {previewUrl && (
@@ -192,7 +213,7 @@ export function ShareModal({
 
         <div
           style={{
-            borderTop: '2px dashed rgba(30,25,43,0.18)',
+            borderTop: '2px dashed var(--divider-color)',
             paddingTop: '12px',
             display: 'flex',
             flexDirection: 'column',
@@ -209,16 +230,7 @@ export function ShareModal({
                 readOnly
                 value={shareUrl}
                 aria-label="Share URL"
-                style={{
-                  flex: 1,
-                  minInlineSize: 0,
-                  border: '2px solid var(--ink)',
-                  borderRadius: '12px',
-                  padding: '8px 11px',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '12.5px',
-                  fontWeight: 700,
-                }}
+                className="share-url-input"
               />
               <button
                 className="cel-btn cel-btn--sm"

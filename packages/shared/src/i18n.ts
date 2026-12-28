@@ -61,6 +61,13 @@ export interface CopyDict {
   turnsUnit: string;
   sessionsUnit: string;
   demoBadge: string;
+  themeSwitchLabel: string;
+  themeAuto: string;
+  themeLight: string;
+  themeDark: string;
+  posterThemeLabel: string;
+  posterThemeLight: string;
+  posterThemeNight: string;
 }
 
 export const COPY: Record<Lang, CopyDict> = {
@@ -127,6 +134,13 @@ export const COPY: Record<Lang, CopyDict> = {
     turnsUnit: '轮',
     sessionsUnit: '次',
     demoBadge: '预览模式',
+    themeSwitchLabel: '主题切换',
+    themeAuto: '自动',
+    themeLight: '浅色',
+    themeDark: '深色',
+    posterThemeLabel: '海报卡片风格',
+    posterThemeLight: '晴空浅色卡',
+    posterThemeNight: '星夜暗色卡',
   },
   en: {
     brandSub: '2026',
@@ -191,6 +205,13 @@ export const COPY: Record<Lang, CopyDict> = {
     turnsUnit: 'turns',
     sessionsUnit: 'sessions',
     demoBadge: 'Demo Preview',
+    themeSwitchLabel: 'Color theme',
+    themeAuto: 'Auto',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    posterThemeLabel: 'Card Poster Theme',
+    posterThemeLight: 'Light Card',
+    posterThemeNight: 'Night Card',
   },
   jp: {
     brandSub: '2026',
@@ -255,6 +276,13 @@ export const COPY: Record<Lang, CopyDict> = {
     turnsUnit: 'ターン',
     sessionsUnit: '回',
     demoBadge: 'デモ表示',
+    themeSwitchLabel: 'テーマ切替',
+    themeAuto: '自動',
+    themeLight: 'ライト',
+    themeDark: 'ダーク',
+    posterThemeLabel: 'ポスターカードテーマ',
+    posterThemeLight: 'ライトカード',
+    posterThemeNight: 'ナイトカード',
   },
 };
 

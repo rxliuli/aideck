@@ -56,7 +56,7 @@ export function RosterModal({ open, onClose, lang, activeModel, onSelectModel }:
                 type="button"
                 className="roster-item"
                 style={{
-                  background: selected ? p.accentSoft : '#fff',
+                  background: selected ? `var(--${id}-soft)` : 'var(--surface-raised)',
                 }}
                 onClick={() => {
                   onSelectModel(id);
@@ -65,7 +65,13 @@ export function RosterModal({ open, onClose, lang, activeModel, onSelectModel }:
               >
                 <img src={p.portraitPath} alt={p.name} />
                 <div style={{ paddingInline: '2px' }}>
-                  <strong style={{ fontFamily: 'var(--font-display)', fontSize: '18px', color: p.accentDeep }}>
+                  <strong
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '18px',
+                      color: `var(--${id}-deep)`,
+                    }}
+                  >
                     {p.name}
                   </strong>
                   <div style={{ fontSize: '12px', fontWeight: 800 }}>{p.role[lang]}</div>
