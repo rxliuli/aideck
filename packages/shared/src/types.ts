@@ -100,6 +100,13 @@ export interface WrappedReport {
     | 'daylight-craftsman';
 }
 
+export interface AnimatedPortraitSpec {
+  /** Filename (e.g. "gemini.mp4") resolved against the animated media base URL */
+  mp4: string;
+  /** Optional WebM filename (e.g. "gemini.webm") for smaller VP9/AV1 delivery */
+  webm?: string;
+}
+
 export interface PersonaSpec {
   id: MainModelFamily;
   name: string;
@@ -111,6 +118,7 @@ export interface PersonaSpec {
   accentDeep: string;
   bgTint: string;
   portraitPath: string;
+  animatedPortrait?: AnimatedPortraitSpec;
   role: Record<Lang, string>;
   quote: Record<Lang, string>;
 }

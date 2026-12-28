@@ -44,6 +44,7 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
     accentDeep: '#b84214',
     bgTint: '#fff5e8',
     portraitPath: '/assets/claude.jpg',
+    animatedPortrait: { mp4: 'claude.mp4' },
     role: {
       zh: '琥珀优雅御姐',
       en: 'Amber Noble Ojou-sama',
@@ -66,6 +67,7 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
     accentDeep: '#2448b8',
     bgTint: '#eef5ff',
     portraitPath: '/assets/gemini.jpg',
+    animatedPortrait: { mp4: 'gemini.mp4' },
     role: {
       zh: '哈基米紫蓝猫娘',
       en: 'Hakimi Starlight Catgirl',
@@ -88,6 +90,7 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
     accentDeep: '#0b7a5a',
     bgTint: '#effcf7',
     portraitPath: '/assets/gpt.jpg',
+    animatedPortrait: { mp4: 'gpt.mp4' },
     role: {
       zh: '银白龙角白龙娘',
       en: 'Silver White-Dragon Senior',
@@ -110,6 +113,7 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
     accentDeep: '#be185d',
     bgTint: '#fff0f6',
     portraitPath: '/assets/grok.jpg',
+    animatedPortrait: { mp4: 'grok.mp4' },
     role: {
       zh: '金发双马尾哥特小恶魔',
       en: 'Gothic Twin-Tail Imp',
@@ -132,6 +136,7 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
     accentDeep: '#1e40af',
     bgTint: '#eef4ff',
     portraitPath: '/assets/deepseek.jpg',
+    animatedPortrait: { mp4: 'deepseek.mp4' },
     role: {
       zh: '深蓝鲸鱼鳍女仆娘',
       en: 'Deep-Sea Whale Maid',
@@ -154,6 +159,7 @@ export const PERSONAS: Record<MainModelFamily, PersonaSpec> = {
     accentDeep: '#5b21b6',
     bgTint: '#f7f3ff',
     portraitPath: '/assets/qwen.jpg',
+    animatedPortrait: { mp4: 'qwen.mp4' },
     role: {
       zh: '折扇国风千问大小姐',
       en: 'Neo-Chinese Noble Lady',

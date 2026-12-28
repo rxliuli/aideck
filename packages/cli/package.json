@@ -28,7 +28,7 @@
     "@aideck/shared": "workspace:*"
   },
   "scripts": {
-    "build": "bun build src/cli.ts --target=node --format=esm --outfile=dist/cli.js --banner='#!/usr/bin/env node' && rm -rf dist/web && cp -R ../web/dist dist/web",
+    "build": "bun build src/cli.ts --target=node --format=esm --outfile=dist/cli.js --banner='#!/usr/bin/env node' && rm -rf dist/web && cp -R ../web/dist dist/web && rm -rf dist/web/assets/live",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
