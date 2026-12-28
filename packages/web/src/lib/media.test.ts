@@ -1,35 +1,37 @@
 import { describe, expect, test } from 'bun:test';
-import { PERSONAS } from '@aideck/shared';
+import { MAIN_MODELS, PERSONAS } from '@aideck/shared';
 import {
   DEFAULT_ANIMATED_ASSETS_BASE,
   resolveAnimatedPortraitUrls,
 } from './media';
 
 describe('resolveAnimatedPortraitUrls', () => {
-  test('returns default local live paths for Gemini trial portrait', () => {
-    const resolved = resolveAnimatedPortraitUrls(PERSONAS.gemini);
-    expect(resolved).toEqual({
-      mp4: `${DEFAULT_ANIMATED_ASSETS_BASE}/gemini.mp4`,
-      webm: `${DEFAULT_ANIMATED_ASSETS_BASE}/gemini.webm`,
-    });
+  test('resolves default Workers static asset MP4 paths for all 6 characters', () => {
+    for (const id of MAIN_MODELS) {
+      expect(resolveAnimatedPortraitUrls(PERSONAS[id])).toEqual({
+        mp4: `${DEFAULT_ANIMATED_ASSETS_BASE}/${id}.mp4`,
+        webm: undefined,
+      });
+    }
   });
 
-  test('resolves against custom R2/CDN base URL without double slashes', () => {
+  test('resolves against custom base URL without double slashes', () => {
     const resolved = resolveAnimatedPortraitUrls(
       PERSONAS.gemini,
-      'https://media.aideck.dev/portraits/',
+      'https://aideck.dev/assets/live/',
     );
     expect(resolved).toEqual({
-      mp4: 'https://media.aideck.dev/portraits/gemini.mp4',
-      webm: 'https://media.aideck.dev/portraits/gemini.webm',
+      mp4: 'https://aideck.dev/assets/live/gemini.mp4',
+      webm: undefined,
     });
   });
 
-  test('returns null for characters without animated clips yet', () => {
-    expect(resolveAnimatedPortraitUrls(PERSONAS.claude)).toBeNull();
-    expect(resolveAnimatedPortraitUrls(PERSONAS.gpt)).toBeNull();
-    expect(resolveAnimatedPortraitUrls(PERSONAS.grok)).toBeNull();
-    expect(resolveAnimatedPortraitUrls(PERSONAS.deepseek)).toBeNull();
-    expect(resolveAnimatedPortraitUrls(PERSONAS.qwen)).toBeNull();
+  test('returns null when a persona has no animatedPortrait configured', () => {
+    expect(
+      resolveAnimatedPortraitUrls({
+        ...PERSONAS.claude,
+        animatedPortrait: undefined,
+      }),
+    ).toBeNull();
   });
 });
