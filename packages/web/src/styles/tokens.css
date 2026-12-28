@@ -1,40 +1,87 @@
 :root {
-  --ink: #1e192b;
-  --ink-muted: #5b536e;
-  --ink-soft: #857d99;
-  --paper: #fffdf7;
-  --paper-sky: #eef7ff;
-  --surface: #ffffff;
+  color-scheme: light dark;
 
-  --claude-main: #f27435;
-  --claude-soft: #ffebd6;
-  --claude-deep: #b84214;
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
 
-  --gemini-main: #4c7cf3;
-  --gemini-soft: #e3ecff;
-  --gemini-deep: #2448b8;
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
 
-  --gpt-main: #18b888;
-  --gpt-soft: #dcf9ef;
-  --gpt-deep: #0b7a5a;
+  /* Core ink & surface palette (cel-shaded daylight + starlight night-sky) */
+  --ink: light-dark(#1e192b, #e9e4ff);
+  --ink-muted: light-dark(#5b536e, #b8b0d8);
+  --ink-soft: light-dark(#857d99, #968dbe);
 
-  --grok-main: #f43f7e;
-  --grok-soft: #ffe0ec;
-  --grok-deep: #be185d;
+  --paper: light-dark(#fffdf7, #23203d);
+  --paper-glass: light-dark(rgba(255, 253, 247, 0.96), rgba(35, 32, 61, 0.94));
+  --paper-sky: light-dark(#eef7ff, #2a2648);
+  --surface: light-dark(#ffffff, #23203d);
+  --surface-raised: light-dark(#ffffff, #2a2648);
+  --surface-subtle: light-dark(#f4f8ff, #1b1831);
 
-  --deepseek-main: #2563eb;
-  --deepseek-soft: #dde8ff;
-  --deepseek-deep: #1e40af;
+  --topbar-bg: light-dark(rgba(255, 255, 255, 0.88), rgba(21, 19, 38, 0.88));
+  --dock-bg: light-dark(rgba(255, 255, 255, 0.92), rgba(21, 19, 38, 0.92));
+  --backdrop-bg: light-dark(rgba(30, 25, 43, 0.48), rgba(6, 4, 14, 0.72));
+  --divider-color: light-dark(rgba(30, 25, 43, 0.18), rgba(233, 228, 255, 0.24));
 
-  --qwen-main: #8b5cf6;
-  --qwen-soft: #efe6ff;
-  --qwen-deep: #5b21b6;
+  --cel-shadow-color: light-dark(#1e192b, #0a0816);
+  --ink-btn-bg: light-dark(#1e192b, #e9e4ff);
+  --ink-btn-fg: light-dark(#ffffff, #151326);
+  --cli-bg: light-dark(#1e192b, #0e0c1d);
 
+  --badge-gold-bg: #ffe066;
+  --badge-gold-fg: #1e192b;
+  --locked-pill-bg: light-dark(#e2e8f0, #342f54);
+  --locked-pill-fg: light-dark(#475569, #c4bce6);
+  --ribbon-empty: light-dark(#e2e8f0, #353059);
+
+  /* Night-sky & daylight canvas layers */
+  --canvas-top: light-dark(#dff0ff, #151326);
+  --canvas-mid: light-dark(#f4f8ff, #1a1730);
+  --canvas-bottom: light-dark(#fff7ec, #1e1b38);
+  --canvas-glow-1: light-dark(rgba(255, 255, 255, 0.94), rgba(139, 92, 246, 0.22));
+  --canvas-glow-2: light-dark(rgba(165, 198, 255, 0.42), rgba(76, 124, 243, 0.22));
+  --canvas-glow-3: light-dark(rgba(255, 214, 153, 0.34), rgba(244, 63, 126, 0.14));
+  --canvas-star: light-dark(transparent, rgba(233, 228, 255, 0.34));
+  --canvas-star-dim: light-dark(transparent, rgba(165, 198, 255, 0.22));
+  --card-frame-start: light-dark(#fffdf7, #23203d);
+  --card-frame-end: light-dark(#ffebd6, #2a2648);
+  --card-locked-start: light-dark(#f1f5f9, #201d36);
+  --card-locked-end: light-dark(#e2e8f0, #2c2848);
+
+  /* Theme-adaptive model family accents */
+  --claude-main: light-dark(#f27435, #ff864b);
+  --claude-soft: light-dark(#ffebd6, #3d2424);
+  --claude-deep: light-dark(#b84214, #ffaa7d);
+
+  --gemini-main: light-dark(#4c7cf3, #6d9bff);
+  --gemini-soft: light-dark(#e3ecff, #24305a);
+  --gemini-deep: light-dark(#2448b8, #97bcff);
+
+  --gpt-main: light-dark(#18b888, #2cd6a2);
+  --gpt-soft: light-dark(#dcf9ef, #163738);
+  --gpt-deep: light-dark(#0b7a5a, #63ecc0);
+
+  --grok-main: light-dark(#f43f7e, #ff5e97);
+  --grok-soft: light-dark(#ffe0ec, #3f1f37);
+  --grok-deep: light-dark(#be185d, #ff8cb8);
+
+  --deepseek-main: light-dark(#2563eb, #5890ff);
+  --deepseek-soft: light-dark(#dde8ff, #1d2c54);
+  --deepseek-deep: light-dark(#1e40af, #8ab4ff);
+
+  --qwen-main: light-dark(#8b5cf6, #a882ff);
+  --qwen-soft: light-dark(#efe6ff, #312354);
+  --qwen-deep: light-dark(#5b21b6, #cbb0ff);
+
+  /* Cel outlines & hard drop shadows */
   --cel-border: 2.5px solid var(--ink);
   --cel-border-thin: 2px solid var(--ink);
-  --cel-shadow-sm: 3px 3px 0 var(--ink);
-  --cel-shadow-md: 5px 5px 0 var(--ink);
-  --cel-shadow-lg: 8px 8px 0 var(--ink);
+  --cel-shadow-sm: 3px 3px 0 var(--cel-shadow-color);
+  --cel-shadow-md: 5px 5px 0 var(--cel-shadow-color);
+  --cel-shadow-lg: 8px 8px 0 var(--cel-shadow-color);
 
   --radius-sm: 10px;
   --radius-md: 16px;
@@ -44,6 +91,12 @@
   --font-display: 'Fredoka', 'M PLUS Rounded 1c', 'Noto Sans SC', sans-serif;
   --font-body: 'M PLUS Rounded 1c', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Native browser UI integration (never transition scrollbar-color) */
+  accent-color: var(--gemini-main);
+  --scrollbar-track: light-dark(#eef3fa, #19162e);
+  --scrollbar-thumb: light-dark(#857d99, #5e5582);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 *,
@@ -60,10 +113,15 @@ body {
   color: var(--ink);
   font-family: var(--font-body);
   background:
-    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.94), transparent 34%),
-    radial-gradient(circle at 86% 16%, rgba(165, 198, 255, 0.42), transparent 36%),
-    radial-gradient(circle at 82% 88%, rgba(255, 214, 153, 0.34), transparent 38%),
-    linear-gradient(180deg, #dff0ff 0%, #f4f8ff 54%, #fff7ec 100%);
+    radial-gradient(2px 2px at 12% 24%, var(--canvas-star) 50%, transparent 100%),
+    radial-gradient(2px 2px at 28% 72%, var(--canvas-star-dim) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 74% 18%, var(--canvas-star) 50%, transparent 100%),
+    radial-gradient(2px 2px at 88% 64%, var(--canvas-star-dim) 50%, transparent 100%),
+    radial-gradient(2px 2px at 54% 14%, var(--canvas-star-dim) 50%, transparent 100%),
+    radial-gradient(circle at 18% 12%, var(--canvas-glow-1), transparent 34%),
+    radial-gradient(circle at 86% 16%, var(--canvas-glow-2), transparent 36%),
+    radial-gradient(circle at 82% 88%, var(--canvas-glow-3), transparent 38%),
+    linear-gradient(180deg, var(--canvas-top) 0%, var(--canvas-mid) 54%, var(--canvas-bottom) 100%);
   -webkit-font-smoothing: antialiased;
 }
 

@@ -61,19 +61,7 @@ export function PackRipReveal({ report, lang, onFinish }: RipProps) {
           <div className={`peeking-card ${isOpen ? 'is-rising' : ''} ${clear ? 'is-clear' : ''}`}>
             <img src={persona.portraitPath} alt={persona.name} />
           </div>
-          <div
-            style={{
-              position: 'relative',
-              zIndex: 2,
-              background: '#fffdf7',
-              border: '2px solid var(--ink)',
-              borderRadius: '12px',
-              padding: '7px 10px',
-              textAlign: 'center',
-              fontSize: '11.5px',
-              fontWeight: 900,
-            }}
-          >
+          <div className="pack-rarity-tag">
             ★ {report.rarity} · {persona.name}
           </div>
         </div>
@@ -84,19 +72,7 @@ export function PackRipReveal({ report, lang, onFinish }: RipProps) {
           <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '26px' }}>
             {t.scanningTitle}
           </h1>
-          <span
-            style={{
-              background: '#ffe066',
-              border: '2px solid var(--ink)',
-              borderRadius: '999px',
-              padding: '4px 13px',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '13.5px',
-              fontWeight: 800,
-            }}
-          >
-            {pct}%
-          </span>
+          <span className="rip-pct-badge">{pct}%</span>
         </div>
 
         <div className="bar-track">
@@ -107,17 +83,7 @@ export function PackRipReveal({ report, lang, onFinish }: RipProps) {
           {agents.map((ag, idx) => (
             <div key={ag.id} className={`scan-agent-row ${idx < hitCount ? 'is-hit' : ''}`}>
               <strong style={{ fontSize: '13px' }}>✦ {AGENT_LABELS[ag.id]}</strong>
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  background: '#e3ecff',
-                  border: '1.5px solid var(--ink)',
-                  borderRadius: '999px',
-                  padding: '2px 8px',
-                }}
-              >
+              <span className="scan-agent-pill">
                 {ag.sessions} {t.sessionsUnit}
               </span>
             </div>

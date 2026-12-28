@@ -15,12 +15,14 @@ import {
   Download,
   Flame,
   Layers,
+  Monitor,
   Moon,
   RefreshCw,
   RotateCcw,
   Share2,
   ShieldCheck,
   Sparkles,
+  Sun,
   Swords,
   Terminal,
 } from 'lucide-react';
@@ -29,6 +31,14 @@ import { RosterModal } from './components/RosterModal';
 import { ShareModal } from './components/ShareModal';
 import { SsrCard } from './components/SsrCard';
 import { DEMO_REPORT, fetchLocalReport, fetchSharedReport } from './lib/api';
+import {
+  THEME_STORAGE_KEY,
+  applyThemePreference,
+  parseThemePreference,
+  persistThemePreference,
+  readStoredThemePreference,
+  type ThemePreference,
+} from './lib/theme';
 import { resolveCardView } from './lib/view-model';
 
 type Screen = 'loading' | 'home' | 'ripping' | 'result' | 'visitor';
@@ -48,6 +58,12 @@ const SUPPORTED_AGENTS = [
 
 export function App() {
   const [lang, setLang] = useState<Lang>(() => detectBrowserLang());
+  const [themePref, setThemePref] = useState<ThemePreference>(() => readStoredThemePreference());
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false,
+  );
   const [screen, setScreen] = useState<Screen>('loading');
   const [report, setReport] = useState<WrappedReport>(DEMO_REPORT);
   const [isDemo, setIsDemo] = useState(false);
@@ -62,6 +78,36 @@ export function App() {
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
+  }, []);
+
+  useEffect(() => {
+    applyThemePreference(themePref);
+  }, [themePref]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    setSystemDark(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === THEME_STORAGE_KEY || e.key === null) {
+        setThemePref(parseThemePreference(e.newValue));
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const handleThemeChange = useCallback((next: ThemePreference) => {
+    setThemePref(next);
+    persistThemePreference(next);
+    applyThemePreference(next);
   }, []);
 
   useEffect(() => {
@@ -173,6 +219,42 @@ export function App() {
               {t.rosterBtn}
             </button>
           )}
+          <div className="theme-switch" role="group" aria-label={t.themeSwitchLabel}>
+            {(
+              [
+                {
+                  id: 'auto' as const,
+                  label: t.themeAuto,
+                  title: `${t.themeAuto} (${systemDark ? t.themeDark : t.themeLight})`,
+                  icon: <Monitor size={12} aria-hidden="true" />,
+                },
+                {
+                  id: 'light' as const,
+                  label: t.themeLight,
+                  title: t.themeLight,
+                  icon: <Sun size={12} aria-hidden="true" />,
+                },
+                {
+                  id: 'dark' as const,
+                  label: t.themeDark,
+                  title: t.themeDark,
+                  icon: <Moon size={12} aria-hidden="true" />,
+                },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={themePref === opt.id}
+                aria-label={opt.title}
+                title={opt.title}
+                onClick={() => handleThemeChange(opt.id)}
+              >
+                {opt.icon}
+                <span className="theme-switch-label">{opt.label}</span>
+              </button>
+            ))}
+          </div>
           <div className="lang-switch" role="group" aria-label="Language">
             {(['zh', 'en', 'jp'] as Lang[]).map((code) => (
               <button
@@ -223,19 +305,7 @@ export function App() {
                   <span>6 MODELS</span>
                 </div>
                 <div className="pack-emblem">
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      background: '#ffe066',
-                      border: '2px solid var(--ink)',
-                      borderRadius: '999px',
-                      padding: '3px 11px',
-                      fontSize: '11px',
-                      fontWeight: 900,
-                    }}
-                  >
-                    ★ LIMITED SSR PACK
-                  </span>
+                  <span className="pack-emblem-badge">★ LIMITED SSR PACK</span>
                   <h2>
                     CODING AI
                     <br />
@@ -473,7 +543,7 @@ export function App() {
               <h1 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '34px', lineHeight: 1.12 }}>
                 {report.handle ? `@${report.handle}` : 'Developer'}
                 {t.visitorHeadlinePrefix}{' '}
-                <span style={{ color: persona.accent }}>{persona.name}</span>
+                <span style={{ color: `var(--${displayModel}-main)` }}>{persona.name}</span>
               </h1>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
@@ -563,11 +633,7 @@ export function App() {
           </div>
 
           <div className="dock-actions">
-            {isDemo && (
-              <span className="agent-badge" style={{ background: '#ffe066' }}>
-                {t.demoBadge}
-              </span>
-            )}
+            {isDemo && <span className="agent-badge agent-badge--gold">{t.demoBadge}</span>}
             <button
               type="button"
               className="cel-btn cel-btn--sm"
