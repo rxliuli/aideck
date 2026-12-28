@@ -1,0 +1,17 @@
+{
+  "name": "@aideck/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@aideck/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "wrangler": "^4.14.0"
+  }
+}

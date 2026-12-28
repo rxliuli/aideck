@@ -1,0 +1,267 @@
+import type { Lang } from './types.js';
+
+export interface CopyDict {
+  brandSub: string;
+  eyebrow: string;
+  heroTitleLead: string;
+  heroTitleAccent: string;
+  heroSub: string;
+  cliCmd: string;
+  copyCmd: string;
+  copiedCmd: string;
+  supportedLabel: string;
+  privacyNote: string;
+  sampleShareBtn: string;
+  scanningTitle: string;
+  scanningSub: string;
+  replayScan: string;
+  tapToFlip: string;
+  flipBtn: string;
+  downloadPng: string;
+  shareX: string;
+  rosterBtn: string;
+  statDays: string;
+  statSessionsSuffix: string;
+  statNight: string;
+  statNightSub: string;
+  statBattle: string;
+  statBattleSub: string;
+  statTools: string;
+  statToolsSub: string;
+  secondaryModels: string;
+  agentsLabel: string;
+  monthRibbonLabel: string;
+  backTitleSuffix: string;
+  backQuote: string;
+  backDays: string;
+  backBattle: string;
+  backTools: string;
+  backAgents: string;
+  backFoot: string;
+  visitorBanner: string;
+  visitorHeadlinePrefix: string;
+  visitorCtaTitle: string;
+  visitorCtaSub: string;
+  visitorCtaBtn: string;
+  mobileDesktopTipTitle: string;
+  mobileDesktopTipBody: string;
+  shareDialogTitle: string;
+  shareDialogDesc: string;
+  shareCreateLink: string;
+  shareLinkReady: string;
+  shareCopyLink: string;
+  shareOpenX: string;
+  shareSavePng: string;
+  shareCopyPng: string;
+  ratioCardTitle: string;
+  ratioCardSub: string;
+  ratioOgTitle: string;
+  ratioOgSub: string;
+  daysUnit: string;
+  turnsUnit: string;
+  sessionsUnit: string;
+  demoBadge: string;
+}
+
+export const COPY: Record<Lang, CopyDict> = {
+  zh: {
+    brandSub: '2026',
+    eyebrow: '✦ 仅扫描本地 Coding Agent · 不上传代码',
+    heroTitleLead: '抽一张你的',
+    heroTitleAccent: '2026 本命 AI 卡',
+    heroSub:
+      '在终端运行一行命令，纯本地扫描你的 Coding Agent 历史日志，按底层模型家族统计并现场开包，生成可下载和分享到 X 的赛璐璐动漫 SSR 卡。',
+    cliCmd: 'npx aideck',
+    copyCmd: '复制命令',
+    copiedCmd: '已复制命令：npx aideck',
+    supportedLabel: '支持自动扫描的本地 Coding Agent（macOS / Windows / Linux）：',
+    privacyNote: '100% 本地只读扫描 · 不上传任何代码、路径或对话原文',
+    sampleShareBtn: '看示例卡片',
+    scanningTitle: '正在拆封你的 2026 Coding AI 卡包...',
+    scanningSub: '所有日志仅在本地内存聚合计数，绝不读取或外传代码正文',
+    replayScan: '重播开包',
+    tapToFlip: '轻点卡片翻面查看背面档案',
+    flipBtn: '翻面',
+    downloadPng: '保存 3:4 SSR 海报',
+    shareX: '分享到 X',
+    rosterBtn: '6 角色图鉴',
+    statDays: '年度羁绊天数',
+    statSessionsSuffix: '次本地会话',
+    statNight: '高频出勤时段',
+    statNightSub: '深夜时段占比',
+    statBattle: '最长拉扯名场面',
+    statBattleSub: '单次最长对话轮次',
+    statTools: '累计工具调用',
+    statToolsSub: '读文件、改代码与跑命令',
+    secondaryModels: '副手模型占比',
+    agentsLabel: '出战 Coding Agent 工具',
+    monthRibbonLabel: '2026 移情别恋色带 (1–12月)',
+    backTitleSuffix: '背面档案',
+    backQuote: '年度台词',
+    backDays: '并肩写码',
+    backBattle: '最长拉扯',
+    backTools: '工具调用',
+    backAgents: '主力工具',
+    backFoot: '100% 本地扫描 · 仅含脱敏统计',
+    visitorBanner: '正在浏览一份 2026 年度 Coding AI 分享卡',
+    visitorHeadlinePrefix: '的 2026 写码本命是',
+    visitorCtaTitle: '想知道你的 2026 本命 AI 是谁吗？',
+    visitorCtaSub: '在自己电脑终端运行一行命令，3 秒本地扫完开包，零代码上传：',
+    visitorCtaBtn: '复制抽我的卡',
+    mobileDesktopTipTitle: '💻 如何在手机上玩？',
+    mobileDesktopTipBody:
+      '复制上方命令回到电脑终端运行（自动扫本地 Coding Agent），生成专属短链后手机即可随时打开和保存高清海报。',
+    shareDialogTitle: '保存动漫海报 / 分享到 X',
+    shareDialogDesc: '点击生成短链仅保存约 1.5 KB 脱敏统计摘要，不含任何代码或路径。',
+    shareCreateLink: '生成专属分享短链',
+    shareLinkReady: '分享短链已就绪',
+    shareCopyLink: '复制短链',
+    shareOpenX: '带卡片链接打开 X 发推',
+    shareSavePng: '下载高清 PNG',
+    shareCopyPng: '复制图片发推',
+    ratioCardTitle: '★ 3:4 SSR 角色卡',
+    ratioCardSub: '900×1200 · 适合直接配图发推',
+    ratioOgTitle: '✦ 16:9 横版对比图',
+    ratioOgSub: '1200×630 · 适合横屏展示与卡片预览',
+    daysUnit: '天',
+    turnsUnit: '轮',
+    sessionsUnit: '次',
+    demoBadge: '预览模式',
+  },
+  en: {
+    brandSub: '2026',
+    eyebrow: '✦ Local Coding Agents Only · Zero Code Upload',
+    heroTitleLead: 'Pull Your',
+    heroTitleAccent: '2026 Coding AI Card',
+    heroSub:
+      'Run one CLI command locally to scan your coding agent logs, group by model family (Claude, Gemini, GPT, Grok, DeepSeek, Qwen), and unpack your cel-shaded SSR anime card.',
+    cliCmd: 'npx aideck',
+    copyCmd: 'Copy CLI',
+    copiedCmd: 'Copied: npx aideck',
+    supportedLabel: 'Supported Local Coding Agents (macOS / Windows / Linux):',
+    privacyNote: '100% local read-only scan · zero prompts, code, or paths uploaded',
+    sampleShareBtn: 'View Sample Card',
+    scanningTitle: 'Unpacking your 2026 Coding AI booster pack...',
+    scanningSub: 'Aggregated purely in local memory—zero prompts or paths leave your disk',
+    replayScan: 'Replay Pack',
+    tapToFlip: 'Tap card to flip for backside stats',
+    flipBtn: 'Flip',
+    downloadPng: 'Save 3:4 SSR PNG',
+    shareX: 'Share on X',
+    rosterBtn: '6-Model Roster',
+    statDays: 'Days Coded Together',
+    statSessionsSuffix: 'local sessions',
+    statNight: 'Peak Coding Hour',
+    statNightSub: 'Late-night share',
+    statBattle: 'Longest Debug Battle',
+    statBattleSub: 'Max turns in one session',
+    statTools: 'Total Tool Calls',
+    statToolsSub: 'File edits, reads & commands',
+    secondaryModels: 'Co-Pilot Models',
+    agentsLabel: 'Coding Agent Clients Used',
+    monthRibbonLabel: '2026 Model Loyalty Ribbon (Jan–Dec)',
+    backTitleSuffix: 'Backside Dossier',
+    backQuote: 'Signature Line',
+    backDays: 'Active Days',
+    backBattle: 'Longest Battle',
+    backTools: 'Tool Calls',
+    backAgents: 'Top Clients',
+    backFoot: '100% local scan · anonymized summary only',
+    visitorBanner: 'Viewing a shared 2026 Coding AI Card',
+    visitorHeadlinePrefix: '’s 2026 Coding AI is',
+    visitorCtaTitle: 'Who is your 2026 Coding AI?',
+    visitorCtaSub: 'Run one command in your terminal—3-second local scan, zero code uploaded:',
+    visitorCtaBtn: 'Copy CLI',
+    mobileDesktopTipTitle: '💻 On mobile?',
+    mobileDesktopTipBody:
+      'Copy the command above and run it on your computer terminal to scan your local coding agents, then share the link back to your phone.',
+    shareDialogTitle: 'Save Anime Poster / Share on X',
+    shareDialogDesc: 'Creating a link stores only ~1.5 KB anonymized counts—zero code or paths.',
+    shareCreateLink: 'Create Share Link',
+    shareLinkReady: 'Share Link Ready',
+    shareCopyLink: 'Copy Link',
+    shareOpenX: 'Post on X with Link',
+    shareSavePng: 'Download HD PNG',
+    shareCopyPng: 'Copy PNG to Paste',
+    ratioCardTitle: '★ 3:4 SSR Card',
+    ratioCardSub: '900×1200 · Best for image tweets',
+    ratioOgTitle: '✦ 16:9 Wide Card',
+    ratioOgSub: '1200×630 · Best for landscape preview',
+    daysUnit: 'days',
+    turnsUnit: 'turns',
+    sessionsUnit: 'sessions',
+    demoBadge: 'Demo Preview',
+  },
+  jp: {
+    brandSub: '2026',
+    eyebrow: '✦ ローカル Coding Agent 専用・コード送信なし',
+    heroTitleLead: 'あなたの',
+    heroTitleAccent: '2026年 推しAIカード',
+    heroSub:
+      'ターミナルで1コマンド実行するだけ。ローカルの Coding Agent ログを集計し、モデル別のセル画風 SSR カードを開封して PNG 保存や X シェアができます。',
+    cliCmd: 'npx aideck',
+    copyCmd: 'コピー',
+    copiedCmd: 'コピーしました: npx aideck',
+    supportedLabel: '対応ローカル Coding Agent (macOS / Windows / Linux):',
+    privacyNote: '100% ローカル読取専用・コードや会話ログは一切送信されません',
+    sampleShareBtn: 'サンプルを見る',
+    scanningTitle: '2026年 Coding AI パックを開封中...',
+    scanningSub: 'すべてローカルで集計。コードや会話本文は一切外部へ送信されません',
+    replayScan: '開封を再生',
+    tapToFlip: 'カードをタップして裏面データを見る',
+    flipBtn: '裏面へ',
+    downloadPng: '3:4 SSR PNG 保存',
+    shareX: 'X でシェア',
+    rosterBtn: '6キャラ図鑑',
+    statDays: '一緒に書いた日数',
+    statSessionsSuffix: '回のローカル会話',
+    statNight: '出勤ピーク時間帯',
+    statNightSub: '深夜帯の割合',
+    statBattle: '最長デバッグ応酬',
+    statBattleSub: '1セッション最長ターン',
+    statTools: 'ツール実行回数',
+    statToolsSub: 'ファイル編集・コマンド実行',
+    secondaryModels: 'サブ相棒モデル',
+    agentsLabel: '使用した Coding Agent',
+    monthRibbonLabel: '2026 推しモデル変遷 (1–12月)',
+    backTitleSuffix: '裏面プロフィール',
+    backQuote: 'ひとこと',
+    backDays: '稼働日数',
+    backBattle: '最長応酬',
+    backTools: 'ツール実行',
+    backAgents: '主なツール',
+    backFoot: '100% ローカル集計・匿名サマリーのみ',
+    visitorBanner: 'シェアされた 2026年 Coding AI カードを閲覧中',
+    visitorHeadlinePrefix: 'の 2026年 推しAIは',
+    visitorCtaTitle: 'あなたの 2026年 推しAIは誰？',
+    visitorCtaSub: 'PC のターミナルで1行実行するだけ（ローカル読取専用・送信なし）：',
+    visitorCtaBtn: 'コマンドをコピー',
+    mobileDesktopTipTitle: '💻 スマホでご覧の方へ',
+    mobileDesktopTipBody:
+      '上のコマンドをコピーして PC のターミナルで実行すると、あなたのローカル Coding Agent を集計して専用シェアリンクを作成できます。',
+    shareDialogTitle: 'ポスター保存 / X でシェア',
+    shareDialogDesc: 'リンク作成時は約1.5KBの匿名統計のみ保存。コードやパスは含まれません。',
+    shareCreateLink: '専用シェアリンクを作成',
+    shareLinkReady: 'シェアリンク作成完了',
+    shareCopyLink: 'リンクをコピー',
+    shareOpenX: 'X でポストする',
+    shareSavePng: '高画質 PNG 保存',
+    shareCopyPng: '画像をコピー',
+    ratioCardTitle: '★ 3:4 SSR カード',
+    ratioCardSub: '900×1200・画像ポストに最適',
+    ratioOgTitle: '✦ 16:9 ワイドカード',
+    ratioOgSub: '1200×630・横長プレビュー向け',
+    daysUnit: '日',
+    turnsUnit: 'ターン',
+    sessionsUnit: '回',
+    demoBadge: 'デモ表示',
+  },
+};
+
+export function detectBrowserLang(): Lang {
+  if (typeof navigator === 'undefined') return 'zh';
+  const l = (navigator.language || '').toLowerCase();
+  if (l.startsWith('ja')) return 'jp';
+  if (l.startsWith('zh')) return 'zh';
+  return 'en';
+}

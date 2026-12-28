@@ -1,0 +1,100 @@
+:root {
+  --ink: #1e192b;
+  --ink-muted: #5b536e;
+  --ink-soft: #857d99;
+  --paper: #fffdf7;
+  --paper-sky: #eef7ff;
+  --surface: #ffffff;
+
+  --claude-main: #f27435;
+  --claude-soft: #ffebd6;
+  --claude-deep: #b84214;
+
+  --gemini-main: #4c7cf3;
+  --gemini-soft: #e3ecff;
+  --gemini-deep: #2448b8;
+
+  --gpt-main: #18b888;
+  --gpt-soft: #dcf9ef;
+  --gpt-deep: #0b7a5a;
+
+  --grok-main: #f43f7e;
+  --grok-soft: #ffe0ec;
+  --grok-deep: #be185d;
+
+  --deepseek-main: #2563eb;
+  --deepseek-soft: #dde8ff;
+  --deepseek-deep: #1e40af;
+
+  --qwen-main: #8b5cf6;
+  --qwen-soft: #efe6ff;
+  --qwen-deep: #5b21b6;
+
+  --cel-border: 2.5px solid var(--ink);
+  --cel-border-thin: 2px solid var(--ink);
+  --cel-shadow-sm: 3px 3px 0 var(--ink);
+  --cel-shadow-md: 5px 5px 0 var(--ink);
+  --cel-shadow-lg: 8px 8px 0 var(--ink);
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --font-display: 'Fredoka', 'M PLUS Rounded 1c', 'Noto Sans SC', sans-serif;
+  --font-body: 'M PLUS Rounded 1c', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-block-size: 100dvh;
+  color: var(--ink);
+  font-family: var(--font-body);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.94), transparent 34%),
+    radial-gradient(circle at 86% 16%, rgba(165, 198, 255, 0.42), transparent 36%),
+    radial-gradient(circle at 82% 88%, rgba(255, 214, 153, 0.34), transparent 38%),
+    linear-gradient(180deg, #dff0ff 0%, #f4f8ff 54%, #fff7ec 100%);
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+  max-inline-size: 100%;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible,
+[tabindex='0']:focus-visible {
+  outline: 3px solid var(--gemini-main);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cel-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes cel-pop-in {
+    0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .anim-float { animation: cel-float 3.4s ease-in-out infinite; }
+  .anim-pop { animation: cel-pop-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+}
