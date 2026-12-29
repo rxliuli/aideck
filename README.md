@@ -6,8 +6,8 @@ Scan your local Coding Agents (100% read-only, zero code uploaded) and unpack a 
 - **npm Package**: [https://www.npmjs.com/package/aideck](https://www.npmjs.com/package/aideck)
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/d2b8712a-2f03-4bdd-878c-09914e35f37c" alt="AI DECK live cel-shaded SSR character card" width="42%" />
-  <img src="https://github.com/user-attachments/assets/638a8109-2366-4f3a-a5a8-01b5e30cc5d1" alt="AI DECK 16:9 share poster and link preview modal" width="54%" />
+  <img src="https://raw.githubusercontent.com/rxliuli/aideck/main/docs/screenshots/ssr-card.jpg" alt="AI DECK live cel-shaded SSR character card" width="48%" />
+  <img src="https://raw.githubusercontent.com/rxliuli/aideck/main/docs/screenshots/share-modal.jpg" alt="AI DECK 16:9 share poster and link preview modal" width="48%" />
 </p>
 
 ## Quick Start
