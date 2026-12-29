@@ -477,7 +477,7 @@ export function App() {
 
   return (
     <div
-      className="app-shell"
+      className={`app-shell ${screen === 'result' ? 'app-shell--has-dock' : ''}`}
       style={shellThemeStyle}
     >
       <AmbientMotionLayer curtainSeq={curtainSeq} />

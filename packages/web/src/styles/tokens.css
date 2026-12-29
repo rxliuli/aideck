@@ -109,7 +109,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  min-block-size: 100dvh;
+  min-block-size: 100svh;
   color: var(--ink);
   font-family: var(--font-body);
   background:

@@ -334,6 +334,7 @@ export function SsrCard({
                   <img
                     src={livePosterUrl}
                     alt={`${p.name} — ${p.role[lang]}`}
+                    draggable={false}
                     onError={() => {
                       if (animatedSources && livePosterUrl === animatedSources.poster) {
                         setErroredPosters((prev) => ({ ...prev, [animatedSources.poster]: true }));
