@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -41,6 +42,13 @@ import {
   renderPosterCanvas,
   type PosterTheme,
 } from '../lib/poster';
+import {
+  PosterPreviewCache,
+  buildPosterPreviewKey,
+  getAlternatePosterFormat,
+  getPosterDimensions,
+  type PosterFormat,
+} from '../lib/poster-cache';
 import { useBottomSheet } from '../lib/useBottomSheet';
 import { useCopyFeedback } from '../lib/useCopyFeedback';
 import { resolveCardView } from '../lib/view-model';
@@ -57,6 +65,47 @@ interface Props {
   isLocalMode: boolean;
   isDemo: boolean;
   initialTab?: ShareModalTab;
+}
+
+interface CachedPosterPreview {
+  url: string;
+  canvas: HTMLCanvasElement;
+  blob: Blob;
+  format: PosterFormat;
+}
+
+const LOADER_DELAY_MS = 150;
+
+async function preDecodeImage(url: string): Promise<void> {
+  if (typeof Image === 'undefined') return;
+  const img = new Image();
+  img.src = url;
+  if (typeof img.decode === 'function') {
+    try {
+      await img.decode();
+      return;
+    } catch {
+      // Fallback to load listener if decode() rejects
+    }
+  }
+  if (img.complete) return;
+  await new Promise<void>((resolve) => {
+    img.onload = () => resolve();
+    img.onerror = () => resolve();
+  });
+}
+
+function scheduleBackgroundTask(fn: () => void): () => void {
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    const id = win.requestIdleCallback(fn, { timeout: 400 });
+    return () => win.cancelIdleCallback?.(id);
+  }
+  const id = window.setTimeout(fn, 120);
+  return () => window.clearTimeout(id);
 }
 
 function normalizeDisplayHandle(raw: string): string | undefined {
@@ -92,15 +141,20 @@ export function ShareModal({
   const p = PERSONAS[displayModel];
 
   const [activeTab, setActiveTab] = useState<ShareModalTab>(initialTab);
-  const [format, setFormat] = useState<'card' | 'og'>('card');
+  const [format, setFormat] = useState<PosterFormat>('card');
   const [posterTheme, setPosterTheme] = useState<PosterTheme>('light');
   const [handleInput, setHandleInput] = useState('');
   const [previewHandle, setPreviewHandle] = useState('');
-  const [previewUrl, setPreviewUrl] = useState<string>('');
-  const [previewReadyFor, setPreviewReadyFor] = useState<string>('');
-  const [loadedPreviewUrl, setLoadedPreviewUrl] = useState<string>('');
-  const [canvasRef, setCanvasRef] = useState<HTMLCanvasElement | null>(null);
-  const previewObjectUrlRef = useRef<string | null>(null);
+  const previewCacheRef = useRef<PosterPreviewCache<CachedPosterPreview> | null>(null);
+  if (!previewCacheRef.current) {
+    previewCacheRef.current = new PosterPreviewCache<CachedPosterPreview>();
+  }
+  const [cacheSnapshot, setCacheSnapshot] = useState<{
+    report: WrappedReport;
+    entries: ReadonlyMap<string, CachedPosterPreview>;
+  }>(() => ({ report, entries: new Map() }));
+  const [freshPreviewKey, setFreshPreviewKey] = useState<string>('');
+  const [showLoader, setShowLoader] = useState(false);
   const [savedShare, setSavedShare] = useState<SavedShareState | null>(null);
   const [shareUrl, setShareUrl] = useState<string>('');
   const [publishedSig, setPublishedSig] = useState<string>('');
@@ -178,57 +232,135 @@ export function ShareModal({
   const currentSig = `${displayModel}|${lang}|${posterTheme}|${normalizeDisplayHandle(handleInput) ?? ''}`;
 
   // In Link tab, always preview the exact 16:9 OG card uploaded for X/Telegram/Discord
-  const previewFormat: 'card' | 'og' = activeTab === 'link' ? 'og' : format;
-  const previewKey = `${displayModel}|${lang}|${previewFormat}|${posterTheme}|${effectiveReport.handle ?? ''}`;
+  const previewFormat: PosterFormat = activeTab === 'link' ? 'og' : format;
+  const previewKey = buildPosterPreviewKey({
+    displayModel,
+    lang,
+    format: previewFormat,
+    theme: posterTheme,
+    handle: effectiveReport.handle,
+  });
 
+  const activePreview =
+    cacheSnapshot.report === report ? cacheSnapshot.entries.get(previewKey) : undefined;
+  const isPreviewReady = Boolean(activePreview);
+  const isLoaderVisible = !isPreviewReady && showLoader;
+  const previewDims = getPosterDimensions(previewFormat);
+
+  // Clear cached object URLs whenever the underlying report changes or modal unmounts
   useEffect(() => {
+    const cache = previewCacheRef.current!;
     return () => {
-      if (previewObjectUrlRef.current) {
-        URL.revokeObjectURL(previewObjectUrlRef.current);
-        previewObjectUrlRef.current = null;
-      }
+      cache.clear();
+      setCacheSnapshot({ report, entries: new Map() });
+      setFreshPreviewKey('');
     };
-  }, []);
+  }, [report]);
+
+  // Delay spinner so fast renders (< 150ms) and cache hits never flash <Loader2>
+  useEffect(() => {
+    if (!open || (activeTab === 'link' && isDemo) || isPreviewReady) {
+      setShowLoader(false);
+      return;
+    }
+    setShowLoader(false);
+    const id = window.setTimeout(() => {
+      setShowLoader(true);
+    }, LOADER_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, [open, activeTab, isDemo, isPreviewReady, previewKey]);
+
+  const ensurePreview = useCallback(
+    (targetFormat: PosterFormat, targetKey: string) => {
+      const cache = previewCacheRef.current!;
+      return cache.getOrRender(
+        targetKey,
+        async () => {
+          const canvas = await renderPosterCanvas({
+            report: effectiveReport,
+            displayModel,
+            lang,
+            format: targetFormat,
+            theme: posterTheme,
+          });
+          const blob = await canvasToBlob(canvas);
+          const url = URL.createObjectURL(blob);
+          await preDecodeImage(url);
+          return { url, canvas, blob, format: targetFormat };
+        },
+        (entries) => {
+          setCacheSnapshot({ report, entries });
+        },
+      );
+    },
+    [report, effectiveReport, displayModel, lang, posterTheme],
+  );
 
   useEffect(() => {
     if (!open) return;
     if (activeTab === 'link' && isDemo) return;
     let alive = true;
-    // Defer heavy canvas work by one frame so the modal/bottom-sheet entrance starts cleanly
-    const rafId = window.requestAnimationFrame(() => {
-      renderPosterCanvas({
-        report: effectiveReport,
-        displayModel,
-        lang,
-        format: previewFormat,
-        theme: posterTheme,
-      })
-        .then(async (canvas) => {
-          if (!alive) return;
-          setCanvasRef(canvas);
-          const blob = await canvasToBlob(canvas);
-          if (!alive) return;
-          const nextUrl = URL.createObjectURL(blob);
-          const prevUrl = previewObjectUrlRef.current;
-          previewObjectUrlRef.current = nextUrl;
-          setPreviewUrl(nextUrl);
-          setPreviewReadyFor(previewKey);
-          if (prevUrl) {
-            window.setTimeout(() => URL.revokeObjectURL(prevUrl), 500);
-          }
-        })
-        .catch(() => {
-          if (alive) {
-            setPreviewUrl('');
-            setPreviewReadyFor('');
-          }
-        });
+    let cancelIdle: (() => void) | null = null;
+    let rafId: number | null = null;
+
+    const cache = previewCacheRef.current!;
+    const altFormat = getAlternatePosterFormat(previewFormat);
+    const altKey = buildPosterPreviewKey({
+      displayModel,
+      lang,
+      format: altFormat,
+      theme: posterTheme,
+      handle: effectiveReport.handle,
     });
+
+    const scheduleAlternatePreload = () => {
+      if (!alive || cache.has(altKey)) return;
+      cancelIdle = scheduleBackgroundTask(() => {
+        if (!alive || cache.has(altKey)) return;
+        void ensurePreview(altFormat, altKey).catch(() => {
+          // Best-effort background preload; ignore errors until user selects it
+        });
+      });
+    };
+
+    if (cache.get(previewKey)) {
+      // Cache hit: already rendered synchronously during render, just ensure alternate format is warm
+      scheduleAlternatePreload();
+    } else {
+      // Defer heavy canvas work by one frame so modal/bottom-sheet entrance starts cleanly
+      rafId = window.requestAnimationFrame(() => {
+        void ensurePreview(previewFormat, previewKey)
+          .then((result) => {
+            if (!alive || !result) return;
+            if (!result.fromCache) {
+              setFreshPreviewKey(previewKey);
+            }
+            scheduleAlternatePreload();
+          })
+          .catch(() => {
+            // Leave slot empty on failure; user can retry by toggling
+          });
+      });
+    }
+
     return () => {
       alive = false;
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      cancelIdle?.();
+      setFreshPreviewKey((cur) => (cur === previewKey ? '' : cur));
     };
-  }, [open, activeTab, isDemo, effectiveReport, displayModel, lang, previewFormat, posterTheme, previewKey]);
+  }, [
+    open,
+    activeTab,
+    isDemo,
+    effectiveReport.handle,
+    displayModel,
+    lang,
+    previewFormat,
+    posterTheme,
+    previewKey,
+    ensurePreview,
+  ]);
 
   const handleTabKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (typeof HTMLElement !== 'undefined' && 'focusGroup' in HTMLElement.prototype) return;
@@ -249,21 +381,22 @@ export function ShareModal({
   };
 
   const handleDownload = () => {
-    if (!previewUrl) return;
+    if (!activePreview) return;
     const themeSuffix = posterTheme === 'night' ? '-night' : '';
     const filename = `aideck-${report.year}-${displayModel}-${format}${themeSuffix}.png`;
     const a = document.createElement('a');
-    a.href = previewUrl;
+    a.href = activePreview.url;
     a.download = filename;
     a.click();
   };
 
   const handleCopyPng = async () => {
-    if (!canvasRef) return;
+    if (!activePreview) return;
     try {
-      const blob = await canvasToBlob(canvasRef);
       if (navigator.clipboard && 'ClipboardItem' in window) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': activePreview.blob }),
+        ]);
         pngCopy.triggerCopied();
       } else {
         handleDownload();
@@ -454,11 +587,6 @@ export function ShareModal({
     </div>
   );
 
-  const isPreviewReady =
-    Boolean(previewUrl) &&
-    previewReadyFor === previewKey &&
-    loadedPreviewUrl === previewUrl;
-
   const busy = publishing || tweeting;
 
   return (
@@ -554,17 +682,20 @@ export function ShareModal({
               className={`share-preview-frame ${format === 'card' ? 'share-preview-frame--card' : 'share-preview-frame--og'}`}
               aria-busy={!isPreviewReady}
             >
-              {!isPreviewReady && (
+              {isLoaderVisible && (
                 <span className="share-preview-loader" aria-hidden="true">
                   <Loader2 size={20} className="icon-spin" />
                 </span>
               )}
-              {previewUrl && activeTab === 'poster' && (
+              {activePreview && activeTab === 'poster' && (
                 <img
-                  className={`share-poster-preview ${isPreviewReady ? 'is-ready' : ''}`}
-                  src={previewUrl}
+                  key={previewKey}
+                  className={`share-poster-preview ${freshPreviewKey === previewKey ? 'is-fresh' : ''}`}
+                  src={activePreview.url}
+                  width={previewDims.width}
+                  height={previewDims.height}
+                  decoding="sync"
                   alt="Rendered cel anime poster preview"
-                  onLoad={() => setLoadedPreviewUrl(previewUrl)}
                 />
               )}
             </div>
@@ -626,17 +757,20 @@ export function ShareModal({
                   className="share-preview-frame share-preview-frame--og"
                   aria-busy={!isPreviewReady}
                 >
-                  {!isPreviewReady && (
+                  {isLoaderVisible && (
                     <span className="share-preview-loader" aria-hidden="true">
                       <Loader2 size={20} className="icon-spin" />
                     </span>
                   )}
-                  {previewUrl && activeTab === 'link' && (
+                  {activePreview && activeTab === 'link' && (
                     <img
-                      className={`share-poster-preview ${isPreviewReady ? 'is-ready' : ''}`}
-                      src={previewUrl}
+                      key={previewKey}
+                      className={`share-poster-preview ${freshPreviewKey === previewKey ? 'is-fresh' : ''}`}
+                      src={activePreview.url}
+                      width={previewDims.width}
+                      height={previewDims.height}
+                      decoding="sync"
                       alt="16:9 link preview card"
-                      onLoad={() => setLoadedPreviewUrl(previewUrl)}
                     />
                   )}
                 </div>
