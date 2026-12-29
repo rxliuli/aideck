@@ -97,7 +97,10 @@ export function ShareModal({
   const [handleInput, setHandleInput] = useState('');
   const [previewHandle, setPreviewHandle] = useState('');
   const [previewUrl, setPreviewUrl] = useState<string>('');
+  const [previewReadyFor, setPreviewReadyFor] = useState<string>('');
+  const [loadedPreviewUrl, setLoadedPreviewUrl] = useState<string>('');
   const [canvasRef, setCanvasRef] = useState<HTMLCanvasElement | null>(null);
+  const previewObjectUrlRef = useRef<string | null>(null);
   const [savedShare, setSavedShare] = useState<SavedShareState | null>(null);
   const [shareUrl, setShareUrl] = useState<string>('');
   const [publishedSig, setPublishedSig] = useState<string>('');
@@ -176,30 +179,56 @@ export function ShareModal({
 
   // In Link tab, always preview the exact 16:9 OG card uploaded for X/Telegram/Discord
   const previewFormat: 'card' | 'og' = activeTab === 'link' ? 'og' : format;
+  const previewKey = `${displayModel}|${lang}|${previewFormat}|${posterTheme}|${effectiveReport.handle ?? ''}`;
+
+  useEffect(() => {
+    return () => {
+      if (previewObjectUrlRef.current) {
+        URL.revokeObjectURL(previewObjectUrlRef.current);
+        previewObjectUrlRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     if (activeTab === 'link' && isDemo) return;
     let alive = true;
-    renderPosterCanvas({
-      report: effectiveReport,
-      displayModel,
-      lang,
-      format: previewFormat,
-      theme: posterTheme,
-    })
-      .then((canvas) => {
-        if (!alive) return;
-        setCanvasRef(canvas);
-        setPreviewUrl(canvas.toDataURL('image/png'));
+    // Defer heavy canvas work by one frame so the modal/bottom-sheet entrance starts cleanly
+    const rafId = window.requestAnimationFrame(() => {
+      renderPosterCanvas({
+        report: effectiveReport,
+        displayModel,
+        lang,
+        format: previewFormat,
+        theme: posterTheme,
       })
-      .catch(() => {
-        if (alive) setPreviewUrl('');
-      });
+        .then(async (canvas) => {
+          if (!alive) return;
+          setCanvasRef(canvas);
+          const blob = await canvasToBlob(canvas);
+          if (!alive) return;
+          const nextUrl = URL.createObjectURL(blob);
+          const prevUrl = previewObjectUrlRef.current;
+          previewObjectUrlRef.current = nextUrl;
+          setPreviewUrl(nextUrl);
+          setPreviewReadyFor(previewKey);
+          if (prevUrl) {
+            window.setTimeout(() => URL.revokeObjectURL(prevUrl), 500);
+          }
+        })
+        .catch(() => {
+          if (alive) {
+            setPreviewUrl('');
+            setPreviewReadyFor('');
+          }
+        });
+    });
     return () => {
       alive = false;
+      window.cancelAnimationFrame(rafId);
     };
-  }, [open, activeTab, isDemo, effectiveReport, displayModel, lang, previewFormat, posterTheme]);
+  }, [open, activeTab, isDemo, effectiveReport, displayModel, lang, previewFormat, posterTheme, previewKey]);
 
   const handleTabKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (typeof HTMLElement !== 'undefined' && 'focusGroup' in HTMLElement.prototype) return;
@@ -425,6 +454,11 @@ export function ShareModal({
     </div>
   );
 
+  const isPreviewReady =
+    Boolean(previewUrl) &&
+    previewReadyFor === previewKey &&
+    loadedPreviewUrl === previewUrl;
+
   const busy = publishing || tweeting;
 
   return (
@@ -516,21 +550,24 @@ export function ShareModal({
 
             {themeSwitcher}
 
-            {previewUrl && activeTab === 'poster' && (
-              <img
-                key={`poster-${format}-${posterTheme}`}
-                className="share-poster-preview"
-                src={previewUrl}
-                alt="Rendered cel anime poster preview"
-                style={{
-                  inlineSize: format === 'card' ? '264px' : '100%',
-                  marginInline: 'auto',
-                  border: '2.5px solid var(--ink)',
-                  borderRadius: '16px',
-                  boxShadow: 'var(--cel-shadow-md)',
-                }}
-              />
-            )}
+            <div
+              className={`share-preview-frame ${format === 'card' ? 'share-preview-frame--card' : 'share-preview-frame--og'}`}
+              aria-busy={!isPreviewReady}
+            >
+              {!isPreviewReady && (
+                <span className="share-preview-loader" aria-hidden="true">
+                  <Loader2 size={20} className="icon-spin" />
+                </span>
+              )}
+              {previewUrl && activeTab === 'poster' && (
+                <img
+                  className={`share-poster-preview ${isPreviewReady ? 'is-ready' : ''}`}
+                  src={previewUrl}
+                  alt="Rendered cel anime poster preview"
+                  onLoad={() => setLoadedPreviewUrl(previewUrl)}
+                />
+              )}
+            </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '9px' }}>
               <button className="cel-btn cel-btn--sky" type="button" onClick={handleDownload}>
@@ -585,21 +622,24 @@ export function ShareModal({
               <>
                 {themeSwitcher}
 
-                {previewUrl && activeTab === 'link' && (
-                  <img
-                    key={`link-og-${posterTheme}`}
-                    className="share-poster-preview"
-                    src={previewUrl}
-                    alt="16:9 link preview card"
-                    style={{
-                      inlineSize: '100%',
-                      marginInline: 'auto',
-                      border: '2.5px solid var(--ink)',
-                      borderRadius: '16px',
-                      boxShadow: 'var(--cel-shadow-md)',
-                    }}
-                  />
-                )}
+                <div
+                  className="share-preview-frame share-preview-frame--og"
+                  aria-busy={!isPreviewReady}
+                >
+                  {!isPreviewReady && (
+                    <span className="share-preview-loader" aria-hidden="true">
+                      <Loader2 size={20} className="icon-spin" />
+                    </span>
+                  )}
+                  {previewUrl && activeTab === 'link' && (
+                    <img
+                      className={`share-poster-preview ${isPreviewReady ? 'is-ready' : ''}`}
+                      src={previewUrl}
+                      alt="16:9 link preview card"
+                      onLoad={() => setLoadedPreviewUrl(previewUrl)}
+                    />
+                  )}
+                </div>
 
                 <span className="share-og-note">{t.shareOgPreviewNote}</span>
 

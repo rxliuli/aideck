@@ -686,12 +686,6 @@
     }
   }
 
-  /* Share poster preview & toast spring pop */
-  .share-poster-preview {
-    animation: op-poster-pop 0.34s var(--ease-pop-fallback) both;
-    animation-timing-function: var(--ease-spring);
-  }
-
   .cel-toast {
     animation: op-toast-pop 0.36s var(--ease-pop-fallback) both;
     animation-timing-function: var(--ease-spring);
