@@ -31,14 +31,25 @@ const NIGHT_MODEL_TINTS: Record<MainModelFamily, string> = {
   qwen: '#312354',
 };
 
+const loadedImageCache = new Map<string, Promise<HTMLImageElement>>();
+
 function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+  const cached = loadedImageCache.get(src);
+  if (cached) return cached;
+
+  const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = reject;
+    img.onerror = (err) => {
+      loadedImageCache.delete(src);
+      reject(err);
+    };
     img.src = src;
   });
+
+  loadedImageCache.set(src, promise);
+  return promise;
 }
 
 function drawNightStars(ctx: CanvasRenderingContext2D, W: number, H: number) {
