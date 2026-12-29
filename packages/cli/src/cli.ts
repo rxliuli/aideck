@@ -113,7 +113,7 @@ Options:
 
   const persona = PERSONAS[report.primaryModel];
   console.log(`\n  Scanned in ${elapsedMs}ms · ${report.totalSessions} sessions · ${report.activeDays} active days`);
-  console.log(`  ★ Top Model : ${persona.name} (${persona.role.zh}) · SYNC ${report.syncPct}% · ${report.rarity}`);
+  console.log(`  ★ Top Model : ${persona.name} (${persona.role.en}) · SYNC ${report.syncPct}% · ${report.rarity}`);
   if (report.agents.length > 0) {
     console.log(
       `  ✦ Agents    : ${report.agents.map((a) => `${AGENT_LABELS[a.id]} (${a.sessions})`).join(' · ')}`,
