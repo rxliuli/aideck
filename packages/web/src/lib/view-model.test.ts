@@ -41,7 +41,7 @@ function makeReport(overrides: Partial<WrappedReport> = {}): WrappedReport {
     year: 2026,
     generatedAt: '2026-12-28T00:00:00.000Z',
     primaryModel: 'gemini',
-    rarity: 'UR',
+    rarity: 'SSR',
     syncPct: 58,
     totalSessions: 100,
     totalTurns: 1000,

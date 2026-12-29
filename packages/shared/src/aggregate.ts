@@ -2,6 +2,7 @@ import { AGENT_LABELS, MAIN_MODELS } from './models.js';
 import type {
   AgentId,
   AgentSummary,
+  CardRarity,
   LongestBattle,
   MainModelFamily,
   ModelFamily,
@@ -40,6 +41,23 @@ function findPeakHour(hourBuckets: number[]): number {
     }
   }
   return peakHour;
+}
+
+export function computeRarity(activeDays: number, sessions: number): CardRarity {
+  if (activeDays >= 60 || sessions >= 120) return 'SSR';
+  if (activeDays >= 20 || sessions >= 30) return 'SR';
+  return 'R';
+}
+
+/**
+ * Normalizes a persisted or incoming rarity value to the current `SSR > SR > R` tier set.
+ * Maps legacy `'UR'` shares to `'SSR'` so existing shared links continue rendering cleanly.
+ */
+export function normalizeRarity(raw: unknown): CardRarity {
+  if (raw === 'SSR' || raw === 'UR') return 'SSR';
+  if (raw === 'SR') return 'SR';
+  if (raw === 'R') return 'R';
+  return 'SSR';
 }
 
 export function aggregateReport(
@@ -291,12 +309,7 @@ export function aggregateReport(
     totalTurns > 0 ? Math.round((lateNightTurns / totalTurns) * 100) : 0;
 
   const activeDays = activeDaySet.size;
-  const rarity: 'UR' | 'SSR' | 'SR' =
-    activeDays >= 180 || sessionTotals.size >= 500
-      ? 'UR'
-      : activeDays >= 45 || sessionTotals.size >= 80
-        ? 'SSR'
-        : 'SR';
+  const rarity: CardRarity = computeRarity(activeDays, sessionTotals.size);
 
   let archetypeId: WrappedReport['archetypeId'] = 'daylight-craftsman';
   if (lateNightPct >= 28 || (peakHour >= 0 && peakHour <= 4)) {

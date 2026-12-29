@@ -1,6 +1,6 @@
 {
   "name": "aideck",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Local Coding Agent year-in-review scanner that unpacks a cel-shaded anime SSR card.",
   "type": "module",
   "bin": {

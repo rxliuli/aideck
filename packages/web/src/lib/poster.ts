@@ -4,6 +4,7 @@ import {
   COPY,
   MODEL_COLORS,
   PERSONAS,
+  normalizeRarity,
   type Lang,
   type MainModelFamily,
   type WrappedReport,
@@ -311,7 +312,7 @@ export async function renderPosterCanvas(opts: {
     ctx.fillStyle = '#1e192b';
     ctx.font = '800 20px Fredoka, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`★ ${report.rarity} · AI DECK ${report.year}`, rx + 130, 81);
+    ctx.fillText(`★ ${normalizeRarity(report.rarity)} · AI DECK ${report.year}`, rx + 130, 81);
 
     if (report.handle) {
       const handleLabel = `@${report.handle}`;

@@ -44,6 +44,7 @@ describe('worker share payload sanitizer', () => {
     expect((clean as unknown as Record<string, unknown>).repoPath).toBeUndefined();
     expect(clean?.handle).toBe('rxliuliscript');
     expect(clean?.agents[0]?.name).toBe('Antigravity');
+    expect(clean?.rarity).toBe('SSR');
   });
 
   test('supports Unicode display handles while stripping unsafe punctuation', () => {

@@ -1,4 +1,4 @@
-import { ARCHETYPES, MODEL_COLORS, PERSONAS, type WrappedReport } from '@aideck/shared';
+import { ARCHETYPES, MODEL_COLORS, PERSONAS, normalizeRarity, type WrappedReport } from '@aideck/shared';
 
 function esc(s: string): string {
   return s
@@ -36,7 +36,7 @@ export function renderOgSvg(report: WrappedReport): string {
   <rect x="20" y="20" width="1160" height="590" rx="30" fill="none" stroke="#1e192b" stroke-width="8"/>
 
   <rect x="64" y="58" width="280" height="46" rx="23" fill="#ffe066" stroke="#1e192b" stroke-width="4"/>
-  <text x="204" y="88" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="22" fill="#1e192b">★ ${esc(report.rarity)} · AI DECK ${report.year}</text>
+  <text x="204" y="88" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="22" fill="#1e192b">★ ${esc(normalizeRarity(report.rarity))} · AI DECK ${report.year}</text>
 
   <text x="64" y="200" font-family="system-ui, sans-serif" font-weight="900" font-size="92" fill="#1e192b">${esc(p.name)}</text>
   <text x="64" y="252" font-family="system-ui, sans-serif" font-weight="800" font-size="30" fill="${p.accentDeep}">SYNC ${report.syncPct}% · ${esc(p.role.en)} · ${esc(arch)}</text>

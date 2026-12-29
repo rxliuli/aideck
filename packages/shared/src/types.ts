@@ -66,6 +66,8 @@ export interface LongestBattle {
   modelFamily: ModelFamily;
 }
 
+export type CardRarity = 'SSR' | 'SR' | 'R';
+
 /**
  * Strictly anonymized summary report safe for local display and optional /s/<id> sharing.
  * Contains ZERO prompts, ZERO code snippets, ZERO file paths, and ZERO project names.
@@ -77,7 +79,7 @@ export interface WrappedReport {
   lang?: Lang; // Language selected when sharing so OG metadata & /s/:id match
   handle?: string; // Optional user-provided display handle when sharing
   primaryModel: MainModelFamily;
-  rarity: 'SSR' | 'SR' | 'UR';
+  rarity: CardRarity;
   syncPct: number;
   totalSessions: number;
   totalTurns: number;

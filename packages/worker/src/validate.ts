@@ -1,6 +1,7 @@
 import {
   AGENT_LABELS,
   MAIN_MODELS,
+  normalizeRarity,
   type AgentId,
   type MainModelFamily,
   type ModelFamily,
@@ -9,7 +10,6 @@ import {
 
 const VALID_MODELS = new Set<ModelFamily>([...MAIN_MODELS, 'other']);
 const VALID_AGENTS = new Set<AgentId>(Object.keys(AGENT_LABELS) as AgentId[]);
-const VALID_RARITIES = new Set(['UR', 'SSR', 'SR'] as const);
 const VALID_LANGS = new Set(['zh', 'en', 'jp'] as const);
 const VALID_ARCHETYPES = new Set([
   'night-alchemist',
@@ -71,9 +71,7 @@ export function sanitizeWrappedReport(input: unknown): WrappedReport | null {
     : null;
   if (!primaryModel) return null;
 
-  const rarity = VALID_RARITIES.has(o.rarity as 'UR' | 'SSR' | 'SR')
-    ? (o.rarity as 'UR' | 'SSR' | 'SR')
-    : 'SSR';
+  const rarity = normalizeRarity(o.rarity);
 
   const archetypeId = VALID_ARCHETYPES.has(o.archetypeId as WrappedReport['archetypeId'])
     ? (o.archetypeId as WrappedReport['archetypeId'])

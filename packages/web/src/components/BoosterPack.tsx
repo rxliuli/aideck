@@ -3,6 +3,7 @@ import {
   AGENT_LABELS,
   COPY,
   PERSONAS,
+  normalizeRarity,
   type AgentId,
   type Lang,
   type WrappedReport,
@@ -374,7 +375,7 @@ export function PackRipReveal({
             </div>
             <div className="pack-rarity-tag">
               {showRealPortrait
-                ? `★ ${report.rarity} · ${persona.name}`
+                ? `★ ${normalizeRarity(report.rarity)} · ${persona.name}`
                 : `✦ ${t.packScanningTag} · ${liveCompletedCount}/${totalLiveAgents}`}
             </div>
           </div>

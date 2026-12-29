@@ -28,7 +28,7 @@ export const DEMO_REPORT: WrappedReport = {
   generatedAt: `${DEFAULT_DEMO_YEAR}-12-28T12:00:00.000Z`,
   handle: 'rxliuli',
   primaryModel: 'gemini',
-  rarity: 'UR',
+  rarity: 'SSR',
   syncPct: 54,
   totalSessions: 1428,
   totalTurns: 12460,

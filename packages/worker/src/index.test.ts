@@ -75,7 +75,7 @@ function sampleReport(overrides: Record<string, unknown> = {}) {
     version: 1,
     year: 2026,
     primaryModel: 'gemini',
-    rarity: 'UR',
+    rarity: 'SSR',
     syncPct: 62,
     totalSessions: 500,
     totalTurns: 4000,

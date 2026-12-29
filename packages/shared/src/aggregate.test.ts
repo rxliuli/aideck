@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { aggregateReport, classifyModelFamily } from './index.js';
+import { aggregateReport, classifyModelFamily, computeRarity, normalizeRarity } from './index.js';
 
 describe('classifyModelFamily', () => {
   test('maps model strings accurately and separates agent tools from model families', () => {
@@ -59,5 +59,20 @@ describe('aggregateReport', () => {
     expect(report.monthlyDominant[2]).toBe('gemini');
     expect(report.monthlyDominant[7]).toBe('gpt');
     expect(report.monthlyDominant[11]).toBeNull();
+    expect(report.rarity).toBe('R');
+  });
+
+  test('computes SSR > SR > R tiers and maps legacy UR to SSR', () => {
+    expect(computeRarity(60, 10)).toBe('SSR');
+    expect(computeRarity(10, 120)).toBe('SSR');
+    expect(computeRarity(20, 5)).toBe('SR');
+    expect(computeRarity(5, 30)).toBe('SR');
+    expect(computeRarity(19, 29)).toBe('R');
+
+    expect(normalizeRarity('SSR')).toBe('SSR');
+    expect(normalizeRarity('UR')).toBe('SSR');
+    expect(normalizeRarity('SR')).toBe('SR');
+    expect(normalizeRarity('R')).toBe('R');
+    expect(normalizeRarity('UNKNOWN')).toBe('SSR');
   });
 });

@@ -1,7 +1,10 @@
 import {
   AGENT_LABELS,
   MAIN_MODELS,
+  computeRarity,
+  normalizeRarity,
   type AgentId,
+  type CardRarity,
   type LongestBattle,
   type MainModelFamily,
   type ModelSummary,
@@ -13,7 +16,7 @@ export interface ActiveCardView {
   isPrimary: boolean;
   unlocked: boolean;
   rank: number | null; // 1-based rank among used main models
-  rarity: 'UR' | 'SSR' | 'SR' | 'LOCKED';
+  rarity: CardRarity | 'LOCKED';
   syncPct: number;
   shareLabel: string; // e.g. "63%", "<1%", "0%"
   activeDays: number;
@@ -163,11 +166,9 @@ function buildCardView(
     finiteNonNegative(entry?.turns) || (isPrimary && !entry ? finiteNonNegative(report.totalTurns) : 0);
   const activeDays = entry?.activeDays ?? (isPrimary ? report.activeDays : 0);
 
-  const rarity: 'UR' | 'SSR' | 'SR' = isPrimary
-    ? report.rarity
-    : effectiveSessions >= 100 || activeDays >= 45
-      ? 'SSR'
-      : 'SR';
+  const rarity: CardRarity = isPrimary
+    ? normalizeRarity(report.rarity)
+    : computeRarity(activeDays, effectiveSessions);
 
   const shareLabel =
     sharePct === 0 && (effectiveSessions > 0 || effectiveTurns > 0)
