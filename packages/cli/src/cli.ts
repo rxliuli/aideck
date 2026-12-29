@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { AGENT_LABELS, PERSONAS } from '@aideck/shared';
+import { AGENT_LABELS, DEFAULT_YEAR, PERSONAS } from '@aideck/shared';
 import { ALL_SCANNERS, runLocalScan } from './scanners/index.js';
 import { createScanCoordinator, startLocalPreviewServer } from './server.js';
 
@@ -14,7 +14,7 @@ interface CliArgs {
 
 function parseArgs(argv: string[]): CliArgs {
   const out: CliArgs = {
-    year: new Date().getFullYear(),
+    year: DEFAULT_YEAR,
     json: false,
     noOpen: false,
     port: 0,
@@ -62,7 +62,7 @@ Usage:
   npx -y aideck [options]
 
 Options:
-  --year <YYYY>      Target year to summarize (default: current year)
+  --year <YYYY>      Target year to summarize (default: 2026)
   --json             Print anonymized JSON report to stdout and exit
   --port <port>      Local preview server port (default: random free port)
   --no-open          Do not automatically open the browser
@@ -119,7 +119,9 @@ Options:
       `  ✦ Agents    : ${report.agents.map((a) => `${AGENT_LABELS[a.id]} (${a.sessions})`).join(' · ')}`,
     );
   } else {
-    console.log(`  ! No ${args.year} local Coding Agent sessions detected — opening preview mode.`);
+    console.log(
+      `  ! No ${args.year} local Coding Agent sessions detected — opening preview mode. (Try --year ${args.year - 1})`,
+    );
   }
   console.log(`  Press Ctrl+C to stop the local server.\n`);
 }

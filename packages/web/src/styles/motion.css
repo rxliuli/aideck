@@ -9,8 +9,23 @@
   --active-soft: var(--gemini-soft);
   --active-deep: var(--gemini-deep);
 
-  --deco-opacity: light-dark(0.68, 0.48);
-  --deco-ring-opacity: light-dark(0.38, 0.34);
+  --deco-opacity: 0.62;
+  --deco-ring-opacity: 0.38;
+
+  @media (prefers-color-scheme: dark) {
+    --deco-opacity: 0.44;
+    --deco-ring-opacity: 0.32;
+  }
+
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    --deco-opacity: 0.44;
+    --deco-ring-opacity: 0.32;
+  }
+
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    --deco-opacity: 0.62;
+    --deco-ring-opacity: 0.38;
+  }
 
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-pop-fallback: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -737,6 +752,8 @@ body {
 
 @media (max-width: 640px) {
   .op-ambient-layer {
-    opacity: 0.72;
+    position: absolute;
+    block-size: 420px;
+    opacity: 0.68;
   }
 }

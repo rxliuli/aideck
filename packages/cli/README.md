@@ -21,7 +21,7 @@ The CLI opens your local preview page immediately and streams real-time scan pro
 ### CLI Options
 
 ```bash
-npx -y aideck --year 2026   # Target year (default: current year)
+npx -y aideck --year 2026   # Target year (default: 2026)
 npx -y aideck --json        # Print anonymized summary JSON to stdout and exit
 npx -y aideck --port 4319   # Custom local preview port
 npx -y aideck --no-open     # Start local server without auto-opening browser

@@ -37,7 +37,7 @@ export function AmbientMotionLayer({ curtainSeq }: AmbientMotionLayerProps) {
           }
         />
         <span
-          className="op-geo op-geo-diamond"
+          className="op-geo op-geo-diamond op-geo--desktop-only"
           style={
             {
               top: '76%',
@@ -53,7 +53,7 @@ export function AmbientMotionLayer({ curtainSeq }: AmbientMotionLayerProps) {
           className="op-geo op-geo-star"
           style={
             {
-              top: '44%',
+              top: '340px',
               right: '22px',
               '--sz': '20px',
               '--col': 'var(--badge-gold-bg)',
@@ -63,7 +63,7 @@ export function AmbientMotionLayer({ curtainSeq }: AmbientMotionLayerProps) {
           }
         />
         <span
-          className="op-geo op-geo-star"
+          className="op-geo op-geo-star op-geo--desktop-only"
           style={
             {
               top: '82%',

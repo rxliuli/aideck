@@ -1,4 +1,4 @@
-import type { AgentId, WrappedReport } from '@aideck/shared';
+import { DEFAULT_YEAR, type AgentId, type WrappedReport } from '@aideck/shared';
 
 export interface ScanProgressItem {
   agent: AgentId;
@@ -20,10 +20,12 @@ export interface LocalBootstrap {
   animatedAssetsBaseUrl?: string;
 }
 
+const DEFAULT_DEMO_YEAR = DEFAULT_YEAR;
+
 export const DEMO_REPORT: WrappedReport = {
   version: 1,
-  year: 2026,
-  generatedAt: '2026-12-28T12:00:00.000Z',
+  year: DEFAULT_DEMO_YEAR,
+  generatedAt: `${DEFAULT_DEMO_YEAR}-12-28T12:00:00.000Z`,
   handle: 'rxliuli',
   primaryModel: 'gemini',
   rarity: 'UR',
@@ -38,7 +40,7 @@ export const DEMO_REPORT: WrappedReport = {
   lateNightPct: 34,
   longestBattle: {
     turns: 186,
-    date: '2026.08.19',
+    date: `${DEFAULT_DEMO_YEAR}.08.19`,
     agent: 'antigravity',
     modelFamily: 'gemini',
   },
@@ -54,7 +56,7 @@ export const DEMO_REPORT: WrappedReport = {
       peakHour: 1,
       peakHourLabel: '01:00 AM',
       lateNightPct: 36,
-      longestBattle: { turns: 186, date: '2026.08.19', agent: 'antigravity', modelFamily: 'gemini' },
+      longestBattle: { turns: 186, date: `${DEFAULT_DEMO_YEAR}.08.19`, agent: 'antigravity', modelFamily: 'gemini' },
       agents: [{ id: 'antigravity', name: 'Antigravity', sessions: 810, turns: 6728 }],
     },
     {
@@ -68,7 +70,7 @@ export const DEMO_REPORT: WrappedReport = {
       peakHour: 23,
       peakHourLabel: '11:00 PM',
       lateNightPct: 28,
-      longestBattle: { turns: 124, date: '2026.05.12', agent: 'vscode-copilot', modelFamily: 'claude' },
+      longestBattle: { turns: 124, date: `${DEFAULT_DEMO_YEAR}.05.12`, agent: 'vscode-copilot', modelFamily: 'claude' },
       agents: [{ id: 'vscode-copilot', name: 'VS Code Copilot', sessions: 380, turns: 3115 }],
     },
     {
@@ -82,7 +84,7 @@ export const DEMO_REPORT: WrappedReport = {
       peakHour: 16,
       peakHourLabel: '04:00 PM',
       lateNightPct: 14,
-      longestBattle: { turns: 92, date: '2026.09.03', agent: 'pi', modelFamily: 'deepseek' },
+      longestBattle: { turns: 92, date: `${DEFAULT_DEMO_YEAR}.09.03`, agent: 'pi', modelFamily: 'deepseek' },
       agents: [{ id: 'pi', name: 'Pi', sessions: 162, turns: 1495 }],
     },
     {
@@ -96,7 +98,7 @@ export const DEMO_REPORT: WrappedReport = {
       peakHour: 15,
       peakHourLabel: '03:00 PM',
       lateNightPct: 10,
-      longestBattle: { turns: 64, date: '2026.03.18', agent: 'codex', modelFamily: 'gpt' },
+      longestBattle: { turns: 64, date: `${DEFAULT_DEMO_YEAR}.03.18`, agent: 'codex', modelFamily: 'gpt' },
       agents: [{ id: 'codex', name: 'Codex CLI', sessions: 52, turns: 748 }],
     },
     {
@@ -110,7 +112,7 @@ export const DEMO_REPORT: WrappedReport = {
       peakHour: 21,
       peakHourLabel: '09:00 PM',
       lateNightPct: 18,
-      longestBattle: { turns: 42, date: '2026.04.22', agent: 'opencode', modelFamily: 'qwen' },
+      longestBattle: { turns: 42, date: `${DEFAULT_DEMO_YEAR}.04.22`, agent: 'opencode', modelFamily: 'qwen' },
       agents: [{ id: 'opencode', name: 'OpenCode', sessions: 24, turns: 374 }],
     },
   ],

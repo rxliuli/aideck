@@ -1,5 +1,6 @@
 import {
   AGENT_LABELS,
+  DEFAULT_YEAR,
   aggregateReport,
   type AgentId,
   type WrappedReport,
@@ -52,7 +53,7 @@ export async function runLocalScan(opts?: {
   onAgentProgress?: (progress: AgentScanProgress) => void;
 }): Promise<FullScanOutput> {
   const start = Date.now();
-  const year = opts?.year ?? new Date().getFullYear();
+  const year = opts?.year ?? DEFAULT_YEAR;
   const paths = opts?.paths ?? resolveAgentPaths();
   const total = ALL_SCANNERS.length;
   let completed = 0;

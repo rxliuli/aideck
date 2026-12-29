@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { WrappedReport } from '@aideck/shared';
+import { DEFAULT_YEAR, type WrappedReport } from '@aideck/shared';
 import { ALL_SCANNERS, type AgentScanProgress } from './scanners/index.js';
 import {
   loadLocalShareState,
@@ -297,7 +297,7 @@ export async function startLocalPreviewServer(
     }
 
     if (pathname === '/api/share-state' && req.method === 'GET') {
-      const year = Number(reqUrl.searchParams.get('year') || new Date().getFullYear());
+      const year = Number(reqUrl.searchParams.get('year') || DEFAULT_YEAR);
       const state = Number.isInteger(year)
         ? loadLocalShareState(shareApiBase, year, opts.shareStateFile)
         : null;
